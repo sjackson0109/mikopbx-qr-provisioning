@@ -1,0 +1,938 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ModuleQRProvisioning REST API",
+    "version": "1.0.0",
+    "description": "MikoPBX REST v3 administration and one-time SIP account enrollment over HTTP or HTTPS."
+  },
+  "paths": {
+    "/pbxcore/api/v3/module-qr-provisioning/accounts/": {
+      "get": {
+        "summary": "List employee SIP accounts without passwords",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee accounts",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pbxcore/api/v3/module-qr-provisioning/profiles/": {
+      "get": {
+        "summary": "List profile capabilities",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profiles",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Profile"
+                      }
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pbxcore/api/v3/module-qr-provisioning/requests/": {
+      "get": {
+        "summary": "List active enrollment tokens owned by the caller",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active tokens for the employee",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "employee",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create a QR or manual setup guide",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "New provisioning request",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Issued"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SIP settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown employee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload too large for QR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pbxcore/api/v3/module-qr-provisioning/requests/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read an owned request's status",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request status",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Request"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Revoke an owned token",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated status",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Request"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "data",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This request has no revocable token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pbxcore/api/v3/module-qr-provisioning/requests/{id}:qr": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Retrieve the PNG for an owned active request",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access JWT required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or token unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "allow_sensitive": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pbxcore/api/v3/module-qr-provisioning/enrollments/": {
+      "post": {
+        "summary": "Redeem a custom app token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Custom SIP configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./provisioning.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qr-provisioning/linphone/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Redeem a Linphone token",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Linphone provisioning XML",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "MikoPBX administrator access JWT"
+      }
+    },
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "extension": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "auth_username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "ports": {
+            "type": "object",
+            "properties": {
+              "udp": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "tcp": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "tls": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            }
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "udp",
+              "tcp",
+              "tls"
+            ]
+          },
+          "status": {
+            "enum": [
+              "enabled",
+              "disabled"
+            ]
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "vital",
+              "groundwire",
+              "linphone",
+              "generic"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "token",
+                "direct",
+                "manual"
+              ]
+            }
+          },
+          "credential": {
+            "type": "boolean"
+          },
+          "caller_id": {
+            "type": "boolean"
+          },
+          "caller_id_default": {
+            "type": "string",
+            "enum": [
+              "from_username",
+              "p_preferred_identity",
+              "p_asserted_identity",
+              "remote_party_id"
+            ]
+          },
+          "voicemail": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "employee": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "vital",
+              "groundwire",
+              "linphone",
+              "generic"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "token",
+              "direct",
+              "manual"
+            ]
+          },
+          "server": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "udp",
+              "tcp",
+              "tls"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "auth_username": {
+            "type": "string"
+          },
+          "caller_id_method": {
+            "type": "string",
+            "enum": [
+              "from_username",
+              "p_preferred_identity",
+              "p_asserted_identity",
+              "remote_party_id"
+            ]
+          },
+          "voicemail_number": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "default": 1440
+          },
+          "allow_sensitive": {
+            "type": "boolean",
+            "default": false
+          },
+          "copy": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "employee",
+          "profile"
+        ]
+      },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "employee": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "vital",
+              "groundwire",
+              "linphone",
+              "generic"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "token",
+              "direct",
+              "manual"
+            ]
+          },
+          "state": {
+            "enum": [
+              "active",
+              "expired",
+              "revoked",
+              "redeemed"
+            ]
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "employee",
+          "profile",
+          "mode",
+          "state",
+          "created_at",
+          "expires_at"
+        ]
+      },
+      "Issued": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Request"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "qr_png": {
+                    "type": "string",
+                    "contentEncoding": "base64",
+                    "contentMediaType": "image/png"
+                  },
+                  "copy_data": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "qr_png"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "manual": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "auth_username": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  },
+                  "transport": {
+                    "type": "string"
+                  },
+                  "caller_id_method": {
+                    "type": "string",
+                    "enum": [
+                      "from_username",
+                      "p_preferred_identity",
+                      "p_asserted_identity",
+                      "remote_party_id"
+                    ]
+                  }
+                }
+              },
+              "copy_data": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "manual"
+            ]
+          }
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "const": false
+          },
+          "data": {
+            "type": "array",
+            "items": {}
+          },
+          "messages": {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "result",
+          "messages"
+        ]
+      }
+    }
+  }
+}

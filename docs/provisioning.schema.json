@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ModuleQRProvisioning custom SIP configuration v1.0",
+  "type": "object",
+  "required": ["schema_version", "account", "sip_identity", "services"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "account": {
+      "type": "object",
+      "required": ["display_name", "extension", "username", "auth_username", "password", "domain", "port", "transport", "outbound_proxy"],
+      "properties": {
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 160},
+        "extension": {"type": "string", "minLength": 1},
+        "username": {"type": "string", "minLength": 1},
+        "auth_username": {"type": "string", "pattern": "^[a-zA-Z0-9_.@+!-]{1,96}$"},
+        "password": {"type": "string", "minLength": 1},
+        "domain": {"type": "string", "minLength": 1, "maxLength": 253},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "transport": {"enum": ["udp", "tcp", "tls"]},
+        "outbound_proxy": {"type": ["string", "null"]}
+      }
+    },
+    "sip_identity": {
+      "type": "object",
+      "required": ["caller_id_method", "caller_id_number", "display_name"],
+      "properties": {
+        "caller_id_method": {"enum": ["from_username", "p_preferred_identity", "p_asserted_identity", "remote_party_id"]},
+        "caller_id_number": {"type": "string", "minLength": 1},
+        "display_name": {"type": "string", "minLength": 1}
+      }
+    },
+    "services": {
+      "type": "object",
+      "required": ["voicemail_number"],
+      "properties": {
+        "voicemail_number": {"type": "string", "pattern": "^[*#0-9+]{0,32}$"}
+      }
+    }
+  }
+}
