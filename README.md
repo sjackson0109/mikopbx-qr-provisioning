@@ -1,6 +1,6 @@
 # QR Provisioning for MikoPBX
 
-ModuleQRProvisioning adds a **QR Provisioning** tab to saved employee records. Opening the tab displays the active one-time QR or creates one when needed. **Refresh QR** revokes the previous code and issues a new one. Additional provisioning profiles are available from the module menu.
+ModuleQRProvisioning adds a **QR Provisioning** tab to saved employee records. Opening the tab displays the active one-time QR or creates one when needed. Each employee has one current QR record, shared across profiles and administrators. **Refresh QR** replaces that record and invalidates the old one-time code. Additional provisioning profiles are available from the module menu.
 
 ## Install and use
 

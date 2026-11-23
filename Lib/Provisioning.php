@@ -67,16 +67,15 @@ final class Provisioning
         return $this->store->withEmployeeTabTicket($ticket, function (?array $previous) use (
             $ticket, $profile, $options, $token, $origin, $host, $copy, $refresh, $now
         ): array {
-            if ($previous !== null && !$refresh && hash_equals($previous['binding'], $ticket['binding'])) {
+            if ($previous !== null && !$refresh && $previous['owner'] === $ticket['owner']
+                && $previous['profile'] === $ticket['profile'] && $previous['mode'] === 'token'
+                && hash_equals($previous['binding'], $ticket['binding'])) {
                 $previousToken = self::employeeTabToken($previous['id']);
                 $savedOptions = json_decode($previous['options'], true, flags: JSON_THROW_ON_ERROR);
                 if ($savedOptions === $options && hash_equals($previous['digest'], hash('sha256', $previousToken))) {
                     return self::metadata($previous, $now)
                         + $this->image($previous, $profile, $savedOptions, $previousToken, $origin, $host, $copy);
                 }
-            }
-            if ($previous !== null) {
-                $this->store->revoke($previous['id'], $ticket['owner'], $now);
             }
             return $this->issue($ticket, $profile, $options, $token, $origin, $host, $copy);
         });
@@ -175,10 +174,13 @@ final class Provisioning
         if ($ticket['mode'] !== 'token') {
             throw new ProvisioningError('mode', 409);
         }
-        if ($this->store->revoke($id, $owner, time())) {
-            self::audit('revoke', $id, $ticket['employee'], $ticket['profile']);
+        $now = time();
+        if (!$this->store->revoke($id, $owner, $now)) {
+            return $this->status($id, $owner);
         }
-        return $this->status($id, $owner);
+        $ticket['revoked'] = $now;
+        self::audit('revoke', $id, $ticket['employee'], $ticket['profile']);
+        return self::metadata($ticket, $now);
     }
 
     public function redeem(#[\SensitiveParameter] mixed $value, string $profileName, string $address, string $host): string

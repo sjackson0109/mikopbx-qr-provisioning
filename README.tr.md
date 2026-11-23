@@ -1,6 +1,6 @@
 # MikoPBX QR Provizyonu
 
-ModuleQRProvisioning, kayıtlı çalışan kartına **QR Provizyonu** sekmesi ekler. Sekme açıldığında geçerli tek kullanımlık QR gösterilir. Geçerli kod yoksa yenisi oluşturulur. **QR’ı yenile** düğmesi mevcut kodu iptal eder ve yeni bir kod oluşturur. Diğer kurulum profillerine modül menüsünden erişilebilir.
+ModuleQRProvisioning, kayıtlı çalışan kartına **QR Provizyonu** sekmesi ekler. Sekme açıldığında geçerli tek kullanımlık QR gösterilir. Geçerli kod yoksa yenisi oluşturulur. Yönetici veya softphone profili değişse de her çalışanın tek güncel QR kaydı vardır. **QR’ı yenile** düğmesi bu kaydı değiştirir ve önceki tek kullanımlık kodu geçersiz kılar. Diğer kurulum profillerine modül menüsünden erişilebilir.
 
 ## Kurulum ve kullanım
 

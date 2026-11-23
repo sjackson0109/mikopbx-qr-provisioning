@@ -40,11 +40,36 @@ final class TicketStore
 
     public function create(array $ticket): void
     {
-        $this->query('delete from m_ProvisioningTickets where expires < ?', [$ticket['created'] - 30 * 86400]);
+        // This also runs inside the employee tab's lookup transaction.
+        $this->db->exec('savepoint replace_employee_qr');
+        try {
+            $this->query(
+                'delete from m_ProvisioningTickets where employee = ? or expires <= ? or redeemed is not null or revoked is not null',
+                [$ticket['employee'], $ticket['created']],
+            );
+            $this->query(
+                'insert into m_ProvisioningTickets (id, owner, employee, binding, profile, mode, digest, options, created, expires)
+                 values (:id, :owner, :employee, :binding, :profile, :mode, :digest, :options, :created, :expires)',
+                $ticket,
+            );
+            $this->db->exec('release replace_employee_qr');
+        } catch (\Throwable $error) {
+            $this->db->exec('rollback to replace_employee_qr');
+            $this->db->exec('release replace_employee_qr');
+            throw $error;
+        }
+    }
+
+    public function prune(int $now): void
+    {
         $this->query(
-            'insert into m_ProvisioningTickets (id, owner, employee, binding, profile, mode, digest, options, created, expires)
-             values (:id, :owner, :employee, :binding, :profile, :mode, :digest, :options, :created, :expires)',
-            $ticket,
+            'delete from m_ProvisioningTickets where id not in (
+                 select id from (
+                     select id, row_number() over (partition by employee order by created desc, id desc) as position
+                     from m_ProvisioningTickets where expires > ? and redeemed is null and revoked is null
+                 ) where position = 1
+             )',
+            [$now],
         );
     }
 
@@ -65,11 +90,10 @@ final class TicketStore
         try {
             $previous = $this->query(
                 "select * from m_ProvisioningTickets
-                 where owner = ? and employee = ? and profile = ? and mode = 'token'
+                 where employee = ?
                    and revoked is null and redeemed is null and expires > ?
-                   and json_extract(options, '$.employee_tab') = 1
                  order by created desc, id desc limit 1",
-                [$scope['owner'], $scope['employee'], $scope['profile'], $scope['created']],
+                [$scope['employee'], $scope['created']],
             )->fetch(PDO::FETCH_ASSOC);
             $result = $operation($previous ?: null);
             $this->db->exec('commit');
@@ -85,7 +109,7 @@ final class TicketStore
         return $this->query(
             'select id, employee, profile, mode, created, expires, redeemed, revoked from m_ProvisioningTickets
              where owner = ? and employee = ? and mode = ? and revoked is null and redeemed is null and expires > ?
-             order by created desc, id desc limit 100',
+             order by created desc, id desc limit 1',
             [$owner, $employee, 'token', $now],
         )->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -93,19 +117,15 @@ final class TicketStore
     public function revoke(string $id, string $owner, int $now): bool
     {
         return $this->query(
-            'update m_ProvisioningTickets set revoked = ? where id = ? and owner = ? and mode = ?
+            'delete from m_ProvisioningTickets where id = ? and owner = ? and mode = ?
              and redeemed is null and revoked is null and expires > ?',
-            [$now, $id, $owner, 'token', $now],
+            [$id, $owner, 'token', $now],
         )->rowCount() === 1;
     }
 
-    public function revokeAll(int $now): void
+    public function revokeAll(): void
     {
-        $this->query(
-            'update m_ProvisioningTickets set revoked = ? where mode = ?
-             and redeemed is null and revoked is null and expires > ?',
-            [$now, 'token', $now],
-        );
+        $this->db->exec('delete from m_ProvisioningTickets');
     }
 
     public function redeem(#[\SensitiveParameter] string $token, string $profile, ?int $now, callable $payload): string
@@ -124,9 +144,9 @@ final class TicketStore
         $body = $payload($ticket);
         $now ??= time();
         $changed = $this->query(
-            'update m_ProvisioningTickets set redeemed = ? where id = ? and digest = ? and redeemed is null
+            'delete from m_ProvisioningTickets where id = ? and digest = ? and redeemed is null
              and revoked is null and expires > ?',
-            [$now, $ticket['id'], $digest, $now],
+            [$ticket['id'], $digest, $now],
         )->rowCount();
         if ($changed !== 1) {
             throw new ProvisioningError('enrollment', 404);

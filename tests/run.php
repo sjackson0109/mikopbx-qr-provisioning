@@ -124,26 +124,41 @@ try {
     rejects(fn () => Options::serverDefaults(['port' => 0]), 'port');
     rejects(fn () => Options::serverDefaults(['transport' => 'invalid']), 'transport');
 
-    $make = static function (string $name) use ($store, $now): string {
+    $make = static function (string $name, string $employee = '12', string $owner = 'alice', string $profile = 'custom') use ($store, $now): string {
         $token = str_repeat($name, 64);
         $store->create([
-            'id' => str_repeat($name, 32), 'owner' => 'alice', 'employee' => '12', 'binding' => 'peer-12',
-            'profile' => 'custom', 'mode' => 'token', 'digest' => hash('sha256', $token),
+            'id' => str_repeat($name, 32), 'owner' => $owner, 'employee' => $employee, 'binding' => 'peer-12',
+            'profile' => $profile, 'mode' => 'token', 'digest' => hash('sha256', $token),
             'options' => '{}', 'created' => $now, 'expires' => $now + 60,
         ]);
         return $token;
     };
+    $old = $make('1');
+    $make('2', '31');
+    $make('3', '12', 'bob', 'linphone');
+    rejects(static fn () => $store->owned(str_repeat('1', 32), 'alice'), 'request', 404);
+    rejects(static fn () => $store->redeem($old, 'custom', $now, static fn () => 'never'), 'enrollment', 404);
+    check(count($store->recent('12', 'bob', $now)) === 1 && count($store->recent('31', 'alice', $now)) === 1,
+        'New QR replaces the employee’s previous QR across admins and profiles and preserves other employees');
+    $db->exec("insert into m_ProvisioningTickets (id, owner, employee, binding, profile, mode, options, created, expires)
+               select 'legacy', owner, employee, binding, profile, mode, options, created - 1, expires
+               from m_ProvisioningTickets where employee = '12'");
+    $store->prune($now);
+    check((int) $db->query('select count(*) from m_ProvisioningTickets')->fetchColumn() === 2,
+        'Migrating legacy records keeps only the newest valid QR per employee');
+    unset($old);
     $token = $make('a');
     $id = str_repeat('a', 32);
     $deny = static fn () => 'never';
     rejects(static fn () => $store->owned($id, 'bob'), 'request', 404);
-    check($store->recent('31', 'alice', $now) === [] && $store->recent('12', 'bob', $now) === [], 'Cross-account/creator listing');
+    check($store->recent('32', 'alice', $now) === [] && $store->recent('12', 'bob', $now) === [], 'Cross-account/creator listing');
     check(!$store->revoke($id, 'bob', $now), 'Cross-creator revocation');
     check(TicketStore::state($store->owned($id, 'alice'), $now) === 'active', 'Foreign request cannot alter token');
     check(!str_contains(json_encode($store->owned($id, 'alice')), $token), 'Token hashed at rest');
     rejects(static fn () => $store->redeem($token, 'linphone', $now, $deny), 'enrollment', 404);
     check($store->redeem($token, 'custom', $now, static fn (array $record) => $record['binding']) === 'peer-12', 'Redeem bound ticket');
     rejects(static fn () => $store->redeem($token, 'custom', $now, $deny), 'enrollment', 404);
+    rejects(static fn () => $store->owned($id, 'alice'), 'request', 404);
 
     $expired = $make('b');
     rejects(static fn () => $store->redeem($expired, 'custom', $now + 60, $deny), 'enrollment', 404);
@@ -152,7 +167,7 @@ try {
     $revoked = $make('c');
     check($store->revoke(str_repeat('c', 32), 'alice', $now), 'Revoke active ticket');
     rejects(static fn () => $store->redeem($revoked, 'custom', $now, $deny), 'enrollment', 404);
-    check(TicketStore::state($store->owned(str_repeat('c', 32), 'alice'), $now) === 'revoked', 'Revocation state');
+    rejects(static fn () => $store->owned(str_repeat('c', 32), 'alice'), 'request', 404);
 
     for ($i = 1; $i <= 31; $i++) {
         check($store->allow('192.0.2.30', $now) === ($i <= 30), 'Per-source limit');
@@ -164,7 +179,7 @@ try {
         && (int) $db->query("select hits from m_ProvisioningRate where id = 'global'")->fetchColumn() === 1,
         'Accepted enrollment uses the shared limit');
     $unbound = $make('e');
-    $store->revokeAll($now);
+    $store->revokeAll();
     rejects(static fn () => $store->redeem($unbound, 'custom', $now, $deny), 'enrollment', 404);
     echo "PASS Expiry, replay, revocation, ownership, profile isolation, hashes and rate limiting\n";
 

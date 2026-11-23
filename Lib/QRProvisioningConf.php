@@ -21,9 +21,14 @@ final class QRProvisioningConf extends ConfigClass
             ->addJs('js/cache/ModuleQRProvisioning/employee-link.js', true);
     }
 
+    public function onAfterModuleEnable(): void
+    {
+        TicketStore::fromPbx()->prune(time());
+    }
+
     public function onAfterModuleDisable(): void
     {
-        TicketStore::fromPbx()->revokeAll(time());
+        TicketStore::fromPbx()->revokeAll();
     }
 
     public function createNginxLocations(): string

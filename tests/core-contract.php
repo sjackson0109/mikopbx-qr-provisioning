@@ -265,7 +265,8 @@ $tab = $provisioner->create($tabInput, 'admin', $httpOrigin, $vpnHost);
 $reopened = $provisioner->create($tabInput, 'admin', $httpOrigin, $vpnHost);
 check($reopened === $tab && $tab['expires_at'] - $tab['created_at'] === 86400, 'Tab reopen keeps QR and original expiry');
 $rotated = $provisioner->create($tabInput + ['refresh' => true], 'admin', $httpOrigin, $vpnHost);
-check($rotated['id'] !== $tab['id'] && $provisioner->status($tab['id'], 'admin')['state'] === 'revoked', 'Manual refresh revokes old tab QR');
+check($rotated['id'] !== $tab['id'], 'Manual refresh replaces the old tab QR');
+rejects(static fn () => $provisioner->status($tab['id'], 'admin'), 'request', 404);
 $db->execute('update m_ProvisioningTickets set expires = 1 where id = ?', [$rotated['id']]);
 $reissued = $provisioner->create($tabInput, 'admin', $httpOrigin, $vpnHost);
 check($reissued['id'] !== $rotated['id'], 'Opening after expiration automatically issues a new QR');
@@ -279,7 +280,7 @@ $beforePasswordChange = $provisioner->create($tabInput, 'admin', $httpOrigin, $v
 $db->execute("update m_Sip set secret = 'fixture-new-secret' where id = 7");
 $afterPasswordChange = $provisioner->create($tabInput, 'admin', $httpOrigin, $vpnHost);
 check($beforePasswordChange['id'] !== $afterPasswordChange['id'], 'Password changes replace stale tab QR on open');
-check($provisioner->status($beforePasswordChange['id'], 'admin')['state'] === 'revoked', 'Old tab ticket revoked');
+rejects(static fn () => $provisioner->status($beforePasswordChange['id'], 'admin'), 'request', 404);
 echo "PASS Employee tab ticket invalidation after a SIP password change\n";
 
 $store->saveServerDefaults(Options::serverDefaults([
