@@ -23,6 +23,21 @@ final class TicketStore
         return new self(Di::getDefault()->getShared($service)->getInternalHandler());
     }
 
+    public function serverDefaults(): array
+    {
+        $json = $this->query('select settings from m_ProvisioningSettings where id = ?', ['server'])->fetchColumn();
+        return $json === false ? [] : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function saveServerDefaults(array $settings): void
+    {
+        $this->query(
+            'insert into m_ProvisioningSettings (id, settings) values (?, ?)
+             on conflict(id) do update set settings = excluded.settings',
+            ['server', json_encode($settings, JSON_THROW_ON_ERROR)],
+        );
+    }
+
     public function create(array $ticket): void
     {
         $this->query('delete from m_ProvisioningTickets where expires < ?', [$ticket['created'] - 30 * 86400]);

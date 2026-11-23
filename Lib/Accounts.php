@@ -95,7 +95,7 @@ final class Accounts
         ];
     }
 
-    private function connectionDefaults(string $fallbackHost): array
+    public function connectionDefaults(string $fallbackHost): array
     {
         $externalHost = $this->optionalSetting(PbxSettings::EXTERNAL_SIP_HOST_NAME);
         $externalIp = $this->optionalSetting(PbxSettings::EXTERNAL_SIP_IP_ADDR);

@@ -11,6 +11,26 @@ final class Options
     public const DEFAULT_TOKEN_MINUTES = 1440;
     public const MAX_TOKEN_MINUTES = 1440;
 
+    public static function serverDefaults(array $input): array
+    {
+        $defaults = [
+            'voicemail_number' => self::voicemail($input),
+            'expires_in' => self::integer($input, 'expires_in', self::DEFAULT_TOKEN_MINUTES, 1, self::MAX_TOKEN_MINUTES),
+        ];
+        $server = self::text($input, 'server', '');
+        if ($server !== '') {
+            $defaults['server'] = self::host($server);
+        }
+        $transport = self::transport($input, '');
+        if ($transport !== '') {
+            $defaults['transport'] = $transport;
+        }
+        if (isset($input['port'])) {
+            $defaults['port'] = self::integer($input, 'port', 0, 1, 65535);
+        }
+        return $defaults;
+    }
+
     public static function parse(array $input, array $account, array $profile): array
     {
         $mode = $input['mode'] ?? $profile['modes'][0];
@@ -18,10 +38,7 @@ final class Options
             throw new ProvisioningError('mode');
         }
 
-        $transport = self::text($input, 'transport', $account['transport']);
-        if (!in_array($transport, self::TRANSPORTS, true)) {
-            throw new ProvisioningError('transport');
-        }
+        $transport = self::transport($input, $account['transport']);
 
         $server = self::host(self::text($input, 'server', $account['server']));
         $port = self::integer($input, 'port', $account['ports'][$transport], 1, 65535);
@@ -40,11 +57,6 @@ final class Options
             throw new ProvisioningError('caller_id_method');
         }
 
-        $voicemail = self::text($input, 'voicemail_number', '');
-        if (!preg_match('/^[*#0-9+]{0,32}$/D', $voicemail)) {
-            throw new ProvisioningError('voicemail_number');
-        }
-
         return [
             'mode' => $mode,
             'domain' => $server,
@@ -53,11 +65,29 @@ final class Options
             'display_name' => $display,
             'auth_username' => $auth,
             'caller_id_method' => $method,
-            'voicemail_number' => $voicemail,
+            'voicemail_number' => self::voicemail($input),
             'expires_in' => $mode === 'token'
                 ? self::integer($input, 'expires_in', self::DEFAULT_TOKEN_MINUTES, 1, self::MAX_TOKEN_MINUTES)
                 : self::integer($input, 'expires_in', 10, 1, 60),
         ];
+    }
+
+    private static function voicemail(array $input): string
+    {
+        $voicemail = self::text($input, 'voicemail_number', '');
+        if (!preg_match('/^[*#0-9+]{0,32}$/D', $voicemail)) {
+            throw new ProvisioningError('voicemail_number');
+        }
+        return $voicemail;
+    }
+
+    private static function transport(array $input, string $default): string
+    {
+        $transport = self::text($input, 'transport', $default);
+        if (!in_array($transport, self::TRANSPORTS, true) && !($transport === '' && $default === '')) {
+            throw new ProvisioningError('transport');
+        }
+        return $transport;
     }
 
     public static function host(string $host): string

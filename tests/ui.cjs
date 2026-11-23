@@ -54,6 +54,8 @@ async function test() {
         let tabTicket = null;
         let tabRequestCount = 0;
         let mailRequests = 0;
+        let serverDefaults = { expires_in: 1440, voicemail_number: '' };
+        const pbxDefaults = { server: 'pbx.example.test', ports: { udp: 25060, tcp: 25060, tls: 25061 } };
         const recipient = 'employee@example.test';
         const jquery = '<script src="/fixture/jquery.min.js"></script><script>$.api=fixtureApi</script>';
         const coreCss = ['reset', 'site', 'button', 'form', 'segment', 'menu', 'tab'].map(name =>
@@ -102,6 +104,13 @@ async function test() {
                     display_name: 'Deniz Kaya', auth_username: '103-pbx', status: 'disabled' }]) });
             }
             if (name === api + '/profiles/') return route.fulfill({ json: envelope(fixture.profiles) });
+            if (name === api + '/settings/') {
+                if (route.request().method() === 'POST') {
+                    serverDefaults = Object.fromEntries(Object.entries(route.request().postDataJSON())
+                        .filter(([, value]) => value !== '' && value !== null));
+                }
+                return route.fulfill({ json: envelope({ ...serverDefaults, pbx: pbxDefaults }) });
+            }
             if (name === api + '/requests/' + tabTicket?.id + ':email' && route.request().method() === 'POST') {
                 assert.deepEqual(route.request().postDataJSON(), { recipient });
                 mailRequests++;
@@ -113,7 +122,7 @@ async function test() {
                     tabRequestCount++;
                     if (!tabTicket || request.refresh) {
                         tabTicket = { id: tabRequestCount.toString(16).padStart(32, '0'), mode: 'token', profile: request.profile,
-                            expires_at: Math.floor(Date.now() / 1000) + request.expires_in * 60 };
+                            expires_at: Math.floor(Date.now() / 1000) + serverDefaults.expires_in * 60 };
                     }
                     return route.fulfill({ status: 201, json: envelope({ ...tabTicket, qr_png: fixture.image }) });
                 }
@@ -161,7 +170,7 @@ async function test() {
         assert.equal(mailRequests, 1);
         const qrRoot = frame.locator('#qr-provisioning-ui');
         const coreFont = await page.locator('#native-input').evaluate(node => getComputedStyle(node).fontFamily);
-        assert.equal(await qrRoot.locator('[name=server]').evaluate(node => getComputedStyle(node).fontFamily), coreFont);
+        assert.equal(await qrRoot.locator('[name=profile]').evaluate(node => getComputedStyle(node).fontFamily), coreFont);
         assert.match(coreFont, /Lato/);
         assert.equal(await frame.locator('[name=theme]').count(), 0);
         const bounds = await frame.locator('.qrp-grid').evaluate(grid => {
@@ -188,7 +197,8 @@ async function test() {
         await captureFrame('mobile');
         await page.setViewportSize({ width: 1280, height: 900 });
         assert.equal(request.refresh, false);
-        assert.equal(request.expires_in, 1440);
+        assert.equal(request.expires_in, undefined);
+        assert.equal(await frame.locator('#qrp-defaults, #qrp-tickets, [name="server"], [name="copy"]').count(), 0);
         assert.equal(request.employee, '12');
         assert.equal(await frame.locator('#qrp-accounts-title').isVisible(), false);
         assert.equal(await frame.locator('#qrp-http-note').isVisible(), http);
@@ -227,7 +237,7 @@ async function test() {
         assert.equal(await profile.evaluate(el => getComputedStyle(el).paddingRight), '48px');
 
         await profile.selectOption('vital');
-        assert.equal(await page.locator('[name="expires_in"]').isVisible(), false);
+        assert.equal(await page.locator('[name="expires_in"]').count(), 0);
         await page.locator('#qrp-generate').click();
         await page.locator('#qrp-notice').getByText('Devam etmek için SIP parolasının paylaşılmasına izin verin.').waitFor();
         assert.equal(request, null);
@@ -243,10 +253,21 @@ async function test() {
         assert.equal(await page.locator('#qrp-image').isVisible(), false);
 
         await profile.selectOption('custom');
-        assert.equal(await page.locator('[name="expires_in"]').inputValue(), '1440');
-        await page.locator('[name="transport"]').selectOption('tls');
-        assert.equal(await page.locator('[name="port"]').inputValue(), '5061');
-        await page.locator('[name="voicemail_number"]').fill('*90');
+        assert.equal(await page.locator('[name="default_expires_in"]').inputValue(), '1440');
+        assert.equal(await page.locator('[name="default_server"]').inputValue(), 'pbx.example.test');
+        assert.equal(await page.locator('[name="default_port"]').inputValue(), '25060');
+        await page.locator('[name="default_transport"]').selectOption('tls');
+        assert.equal(await page.locator('[name="default_port"]').inputValue(), '25061');
+        await page.locator('#qrp-defaults button[type="submit"]').click();
+        await page.locator('#qrp-defaults button[type="submit"]:enabled').waitFor();
+        assert.equal(serverDefaults.server, undefined);
+        assert.equal(serverDefaults.port, undefined);
+        assert.equal(await page.locator('[name="default_port"]').inputValue(), '25061');
+        await page.locator('[name="default_port"]').fill('5061');
+        await page.locator('[name="default_voicemail_number"]').fill('*90');
+        await page.locator('#qrp-defaults button[type="submit"]').click();
+        await page.locator('#qrp-defaults button[type="submit"]:enabled').waitFor();
+        await page.locator('#qrp-notice').getByText('Sunucu varsayılanları kaydedildi.').waitFor();
         if (http) await page.locator('button[name="copy"]').click();
         await page.locator('#qrp-generate').click();
         await page.locator('#qrp-image').waitFor({ state: 'visible' });
@@ -254,6 +275,9 @@ async function test() {
         assert.equal(request.employee, '12');
         assert.equal(request.mode, 'token');
         assert.equal(request.expires_in, 1440);
+        assert.equal(request.transport, 'tls');
+        assert.equal(request.port, 5061);
+        assert.equal(request.voicemail_number, '*90');
         assert.equal(request.caller_id_method, 'p_preferred_identity');
         if (http) {
             assert.equal(await page.evaluate(() => window.isSecureContext), false);

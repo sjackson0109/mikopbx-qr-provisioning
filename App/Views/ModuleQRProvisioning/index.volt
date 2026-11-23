@@ -22,6 +22,20 @@ $qrEmployee ??= '';
     <p id="qrp-http-note" class="qrp-notice" hidden>{{ qrLabels.text('qr_http_note') }}</p>
     <div id="qrp-notice" class="qrp-notice" role="status" aria-live="polite" hidden></div>
     <div id="qrp-body" hidden>
+        {% if not qrEmployee %}
+        <form id="qrp-defaults" class="qrp-panel">
+            <h3>{{ qrLabels.text('qr_server_defaults') }}</h3>
+            <p class="qrp-note">{{ qrLabels.text('qr_server_defaults_note') }}</p>
+            <div class="qrp-grid">
+                <label class="qrp-field"><span>{{ qrLabels.text('qr_server') }}</span><input name="default_server" type="text" maxlength="253" autocomplete="off"></label>
+                <label class="qrp-field"><span>{{ qrLabels.text('qr_port') }}</span><input name="default_port" type="number" min="1" max="65535"></label>
+                <label class="qrp-field"><span>{{ qrLabels.text('qr_transport') }}</span><span class="qrp-select"><select name="default_transport"><option value="">{{ qrLabels.text('qr_automatic') }}</option><option value="udp">UDP</option><option value="tcp">TCP</option><option value="tls">TLS</option></select></span></label>
+                <label class="qrp-field"><span>{{ qrLabels.text('qr_voicemail') }}</span><input name="default_voicemail_number" type="text" maxlength="32" autocomplete="off"></label>
+                <label class="qrp-field"><span>{{ qrLabels.text('qr_expiration') }}</span><input name="default_expires_in" type="number" min="1" max="{{ qrTokenMaxMinutes }}" value="{{ qrTokenDefaultMinutes }}" required></label>
+            </div>
+            <button class="ui primary button qrp-button qrp-spaced-button" type="submit">{{ qrLabels.text('qr_save_defaults') }}</button>
+        </form>
+        {% endif %}
         <section class="qrp-panel" aria-labelledby="qrp-accounts-title"{% if qrEmployee %} hidden{% endif %}>
             <div class="qrp-header">
                 <h3 id="qrp-accounts-title">{{ qrLabels.text('qr_accounts') }}</h3>
@@ -43,15 +57,9 @@ $qrEmployee ??= '';
                     <div class="qrp-grid">
                         <label class="qrp-field"><span>{{ qrLabels.text('qr_profile') }}</span><span class="qrp-select"><select name="profile"></select></span></label>
                         <label class="qrp-field"{% if qrEmployee %} hidden{% endif %}><span>{{ qrLabels.text('qr_mode') }}</span><span class="qrp-select"><select name="mode"></select></span></label>
-                        <label class="qrp-field" data-field="server"><span>{{ qrLabels.text('qr_server') }}</span><input name="server" type="text" required maxlength="253" autocomplete="off"></label>
-                        <label class="qrp-field" data-field="port"><span>{{ qrLabels.text('qr_port') }}</span><input name="port" type="number" required min="1" max="65535"></label>
-                        <label class="qrp-field"><span>{{ qrLabels.text('qr_transport') }}</span><span class="qrp-select"><select name="transport"><option value="udp">UDP</option><option value="tcp">TCP</option><option value="tls">TLS</option></select></span></label>
-                        <label class="qrp-field" data-field="display_name"><span>{{ qrLabels.text('qr_display_name') }}</span><input name="display_name" type="text" required maxlength="160" autocomplete="off"></label>
-                        <label class="qrp-field" data-field="auth_username"><span>{{ qrLabels.text('qr_auth_username') }}</span><input name="auth_username" type="text" required maxlength="96" autocomplete="off"></label>
                         <label class="qrp-field" data-field="caller_id_method" hidden><span>{{ qrLabels.text('qr_caller_id') }}</span><span class="qrp-select"><select name="caller_id_method"><option value="from_username">From Username</option><option value="p_preferred_identity">P-Preferred-Identity</option><option value="p_asserted_identity">P-Asserted-Identity</option><option value="remote_party_id">Remote-Party-ID</option></select></span></label>
-                        <label class="qrp-field" data-field="voicemail_number"><span>{{ qrLabels.text('qr_voicemail') }}</span><input name="voicemail_number" type="text" maxlength="32" autocomplete="off" placeholder="*90"></label>
-                        <label class="qrp-field" data-field="expires_in"><span>{{ qrLabels.text('qr_expiration') }}</span><input name="expires_in" type="number" min="1" max="{{ qrTokenMaxMinutes }}" value="{{ qrTokenDefaultMinutes }}" required></label>
                     </div>
+                    {% if not qrEmployee %}
                     <p id="qrp-profile-note" class="qrp-note"></p>
                     <div class="qrp-permissions">
                         <button class="qrp-switch" type="button" name="copy" role="switch" aria-checked="false">
@@ -61,7 +69,8 @@ $qrEmployee ??= '';
                             <span aria-hidden="true"></span>{{ qrLabels.text('qr_consent_label') }}
                         </button>
                     </div>
-                    <button class="ui primary button qrp-button" type="submit" id="qrp-generate">{{ qrLabels.text('qr_generate') }}</button>
+                    {% endif %}
+                    <button class="ui primary button qrp-button qrp-spaced-button" type="submit" id="qrp-generate">{{ qrLabels.text('qr_generate') }}</button>
                 </fieldset>
             </form>
 
@@ -88,6 +97,7 @@ $qrEmployee ??= '';
                 </label>
             </section>
         </div>
+        {% if not qrEmployee %}
         <section class="qrp-panel" aria-labelledby="qrp-active-title">
             <div class="qrp-header">
                 <h3 id="qrp-active-title">{{ qrLabels.text('qr_active') }}</h3>
@@ -95,6 +105,7 @@ $qrEmployee ??= '';
             </div>
             <div id="qrp-tickets" class="qrp-tickets"></div>
         </section>
+        {% endif %}
     </div>
 </section>
 <script defer src="/admin-cabinet/assets/js/cache/ModuleQRProvisioning/provisioning.js"></script>

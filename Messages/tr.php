@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 return [
+    'qr_server_defaults' => 'Sunucu varsayılanları',
+    'qr_server_defaults_note' => 'Bu ayarlar tüm çalışanlar için geçerlidir. Santral varsayılanlarını kullanmak için SIP sunucusunu veya portunu boş bırakın.',
+    'qr_automatic' => 'Otomatik',
+    'qr_save_defaults' => 'Varsayılanları kaydet',
+    'qr_defaults_saved' => 'Sunucu varsayılanları kaydedildi.',
     'qr_open' => 'QR Provizyonu',
     'qr_accounts' => 'Çalışan SIP hesapları',
     'qr_search' => 'Çalışan ara',

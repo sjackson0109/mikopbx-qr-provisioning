@@ -12,6 +12,7 @@ function initializeQrProvisioning() {
     const byId = id => document.getElementById('qrp-' + id);
     const named = name => root.querySelector('[name="' + name + '"]');
     const form = byId('form');
+    const defaultsForm = byId('defaults');
     const emailButton = byId('email');
     const emailStatus = byId('email-status');
     let accounts = [];
@@ -23,6 +24,9 @@ function initializeQrProvisioning() {
     let activeTimer = null;
     let expiryTimer = null;
     let activeQuery = 0;
+    let defaults = {};
+    let pbx = {};
+    let automaticPort = '';
 
     const http = new PbxApiClient({ endpoint: '/pbxcore/api/v3/module-qr-provisioning' });
     function request(path, method = 'GET', data = null) {
@@ -90,18 +94,15 @@ function initializeQrProvisioning() {
     function refreshProfile(resetConsent) {
         const chosen = profile();
         const mode = named('mode').value;
-        const consent = chosen.credential && (mode === 'direct' || (mode === 'manual' && isOn('copy')));
-        if (resetConsent || !consent) setSwitch('allow_sensitive', false);
-        named('allow_sensitive').hidden = !consent;
         setVisible('caller_id_method', !!chosen.caller_id);
-        setVisible('voicemail_number', !!chosen.voicemail);
-        setVisible('expires_in', mode === 'token');
-        setVisible('auth_username', !!chosen.credential);
-        setVisible('display_name', !!chosen.credential);
-
-        const note = mode === 'token' ? 'note_' + chosen.id
-            : (chosen.id === 'custom' ? 'note_custom_direct' : 'note_' + chosen.id);
-        byId('profile-note').textContent = tr(note);
+        if (!employeeTab) {
+            const consent = chosen.credential && (mode === 'direct' || (mode === 'manual' && isOn('copy')));
+            if (resetConsent || !consent) setSwitch('allow_sensitive', false);
+            named('allow_sensitive').hidden = !consent;
+            const note = mode === 'token' ? 'note_' + chosen.id
+                : (chosen.id === 'custom' ? 'note_custom_direct' : 'note_' + chosen.id);
+            byId('profile-note').textContent = tr(note);
+        }
         byId('generate').textContent = tr(employeeTab ? 'refresh_qr' : mode === 'manual' ? 'manual_show' : 'generate');
     }
 
@@ -144,20 +145,30 @@ function initializeQrProvisioning() {
         selected = account;
         clearPreview();
         byId('selected').textContent = account.extension + ' · ' + account.display_name;
-        named('server').value = account.server;
-        named('port').value = account.port;
-        named('transport').value = account.transport;
-        named('display_name').value = account.display_name;
-        named('auth_username').value = account.auth_username;
-        named('voicemail_number').value = '';
-        named('expires_in').value = named('expires_in').defaultValue;
-        setSwitch('copy', false);
+        if (!employeeTab) {
+            setSwitch('copy', false);
+            byId('refresh').disabled = false;
+            showAccounts();
+            refreshActive();
+        }
         refreshProfile(true);
         byId('fields').disabled = false;
-        byId('refresh').disabled = false;
-        if (!employeeTab) showAccounts();
         notice(null);
-        refreshActive();
+    }
+
+    function fillDefaults({ pbx: connection = {}, ...settings }) {
+        defaults = settings;
+        pbx = connection;
+        ['transport', 'voicemail_number', 'expires_in'].forEach(key => {
+            named('default_' + key).value = settings[key] ?? '';
+        });
+        automaticPort = pbxPort();
+        named('default_server').value = settings.server ?? pbx.server ?? '';
+        named('default_port').value = settings.port ?? automaticPort;
+    }
+
+    function pbxPort() {
+        return String(pbx.ports?.[named('default_transport').value || 'udp'] ?? '');
     }
 
     function clearPreview() {
@@ -270,17 +281,19 @@ function initializeQrProvisioning() {
     }
 
     named('search').addEventListener('input', showAccounts);
-    named('transport').addEventListener('change', () => { named('port').value = selected.ports[named('transport').value]; });
     named('profile').addEventListener('change', () => {
         fillModes();
         refreshProfile(true);
         if (employeeTab) submitRequest(false);
     });
     named('mode').addEventListener('change', () => refreshProfile(true));
-    ['copy', 'allow_sensitive'].forEach(name => {
-        named(name).addEventListener('click', () => { setSwitch(name, !isOn(name)); refreshProfile(false); });
+    named('caller_id_method').addEventListener('change', () => {
+        if (employeeTab) submitRequest(false);
     });
-    byId('refresh').addEventListener('click', refreshActive);
+    ['copy', 'allow_sensitive'].forEach(name => {
+        named(name)?.addEventListener('click', () => { setSwitch(name, !isOn(name)); refreshProfile(false); });
+    });
+    byId('refresh')?.addEventListener('click', refreshActive);
     byId('clear').addEventListener('click', clearPreview);
     emailButton?.addEventListener('click', async () => {
         const id = previewId;
@@ -320,37 +333,40 @@ function initializeQrProvisioning() {
 
     function submitRequest(refresh) {
         if (!selected || byId('generate').disabled || !form.reportValidity()) return;
-        if (!named('allow_sensitive').hidden && !isOn('allow_sensitive')) {
+        if (!employeeTab && !named('allow_sensitive').hidden && !isOn('allow_sensitive')) {
             notice('error_consent');
             named('allow_sensitive').focus();
             return;
         }
         const accountId = selected.id;
-        const data = {
-            employee: accountId, profile: profile().id, mode: named('mode').value,
-            server: named('server').value, transport: named('transport').value, port: Number(named('port').value),
-            allow_sensitive: isOn('allow_sensitive'), copy: isOn('copy')
-        };
+        const data = { employee: accountId, profile: profile().id, mode: named('mode').value };
         if (employeeTab) {
             data.employee_tab = true;
             data.refresh = refresh;
+        } else {
+            const { expires_in, ...serverSettings } = defaults;
+            Object.assign(data, serverSettings);
+            if (data.mode === 'token') data.expires_in = expires_in;
+            data.allow_sensitive = isOn('allow_sensitive');
+            data.copy = isOn('copy');
+            setSwitch('allow_sensitive', false);
         }
-        ['display_name', 'auth_username', 'caller_id_method', 'voicemail_number', 'expires_in'].forEach(name => {
-            if (!named(name).disabled) data[name] = name === 'expires_in' ? Number(named(name).value) : named(name).value;
-        });
+        const callerMethod = named('caller_id_method');
+        if (!callerMethod.disabled) data.caller_id_method = callerMethod.value;
         clearPreview();
         notice(null);
         byId('generate').disabled = true;
         named('profile').disabled = true;
-        setSwitch('allow_sensitive', false);
+        callerMethod.disabled = true;
         request('/requests/', 'POST', data).then(result => {
             if (selected && selected.id === accountId) {
                 showPreview(result);
-                if (data.mode === 'token') refreshActive();
+                if (!employeeTab && data.mode === 'token') refreshActive();
             }
         }).catch(error).finally(() => {
             byId('generate').disabled = false;
             named('profile').disabled = false;
+            setVisible('caller_id_method', !!profile().caller_id);
         });
     }
     form.addEventListener('submit', event => {
@@ -359,12 +375,41 @@ function initializeQrProvisioning() {
     });
     if (employeeTab) window.addEventListener('qrp:employee-tab-open', () => submitRequest(false));
 
+    named('default_transport')?.addEventListener('change', () => {
+        const input = named('default_port');
+        const useAutomatic = defaults.port == null && input.value === automaticPort;
+        automaticPort = pbxPort();
+        if (useAutomatic) input.value = automaticPort;
+    });
+
+    defaultsForm?.addEventListener('submit', event => {
+        event.preventDefault();
+        const button = defaultsForm.querySelector('button[type="submit"]');
+        const server = named('default_server').value.trim();
+        const port = named('default_port').value;
+        const inheritedServer = defaults.server == null && server === pbx.server;
+        const inheritedPort = defaults.port == null && port === automaticPort;
+        button.disabled = true;
+        request('/settings/', 'POST', {
+            server: inheritedServer ? '' : server,
+            transport: named('default_transport').value,
+            port: port === '' || inheritedPort ? null : Number(port),
+            voicemail_number: named('default_voicemail_number').value,
+            expires_in: Number(named('default_expires_in').value)
+        }).then(settings => {
+            fillDefaults(settings);
+            notice('defaults_saved');
+        }).catch(error).finally(() => { button.disabled = false; });
+    });
+
     window.addEventListener('pagehide', clearPreview);
     byId('http-note').hidden = window.location.protocol !== 'http:';
     notice('loading');
     const accountQuery = employeeTab ? '?employee=' + encodeURIComponent(employeeTab) : '';
-    Promise.all([request('/accounts/' + accountQuery), request('/profiles/')]).then(results => {
+    Promise.all([request('/accounts/' + accountQuery), request('/profiles/'),
+        defaultsForm ? request('/settings/') : null]).then(results => {
         accounts = results[0];
+        if (defaultsForm) fillDefaults(results[2]);
         profiles = employeeTab ? results[1].filter(item => item.modes.includes('token'))
             .map(item => ({ ...item, modes: ['token'] })) : results[1];
         profiles.forEach(item => {

@@ -114,6 +114,16 @@ $db->exec(file_get_contents(__DIR__ . '/fixture.sql'));
 $store = new TicketStore($db);
 $now = 1000;
 try {
+    check($store->serverDefaults() === [], 'An existing installation without saved values uses PBX defaults');
+    $defaults = Options::serverDefaults(['server' => 'SIP.EXAMPLE.TEST', 'port' => 5070,
+        'transport' => 'tcp', 'voicemail_number' => '*90', 'expires_in' => 30]);
+    $store->saveServerDefaults($defaults);
+    check($store->serverDefaults() === $defaults && $defaults['server'] === 'sip.example.test', 'Global SIP settings persist');
+    $store->saveServerDefaults(Options::serverDefaults(['port' => null, 'transport' => '']));
+    check($store->serverDefaults() === ['voicemail_number' => '', 'expires_in' => 1440], 'Cleared values revert to PBX defaults');
+    rejects(fn () => Options::serverDefaults(['port' => 0]), 'port');
+    rejects(fn () => Options::serverDefaults(['transport' => 'invalid']), 'transport');
+
     $make = static function (string $name) use ($store, $now): string {
         $token = str_repeat($name, 64);
         $store->create([

@@ -24,7 +24,11 @@ final class Provisioning
         $profile = Profiles::get($profileName);
         $capabilities = $profile->capabilities();
         $account = $this->accounts->one($employee, $host);
-        $options = Options::parse($input, $account, $capabilities);
+        $employeeTab = ($input['employee_tab'] ?? false) === true
+            && ($input['mode'] ?? $capabilities['modes'][0]) === 'token';
+        $options = Options::parse($employeeTab
+            ? $this->store->serverDefaults() + array_intersect_key($input, ['caller_id_method' => true]) + ['mode' => 'token']
+            : $input, $account, $capabilities);
         $mode = $options['mode'];
         $authorized = ($input['allow_sensitive'] ?? false) === true;
         $copy = ($input['copy'] ?? false) === true;
@@ -34,7 +38,6 @@ final class Provisioning
 
         $now = time();
         $id = bin2hex(random_bytes(16));
-        $employeeTab = $mode === 'token' && ($input['employee_tab'] ?? false) === true;
         $token = $mode === 'token' ? bin2hex(random_bytes(32)) : null;
         if ($employeeTab) {
             $token = self::employeeTabToken($id);
@@ -66,8 +69,8 @@ final class Provisioning
         ): array {
             if ($previous !== null && !$refresh && hash_equals($previous['binding'], $ticket['binding'])) {
                 $previousToken = self::employeeTabToken($previous['id']);
-                if (hash_equals($previous['digest'], hash('sha256', $previousToken))) {
-                    $savedOptions = json_decode($previous['options'], true, flags: JSON_THROW_ON_ERROR);
+                $savedOptions = json_decode($previous['options'], true, flags: JSON_THROW_ON_ERROR);
+                if ($savedOptions === $options && hash_equals($previous['digest'], hash('sha256', $previousToken))) {
                     return self::metadata($previous, $now)
                         + $this->image($previous, $profile, $savedOptions, $previousToken, $origin, $host, $copy);
                 }

@@ -11,9 +11,9 @@ use MikoPBX\PBXCoreREST\Attributes\ApiResource;
 use MikoPBX\PBXCoreREST\Http\{Request, TrustedRouteResolver};
 use MikoPBX\PBXCoreREST\Providers\RouterProvider;
 use MikoPBX\PBXCoreREST\Services\{ApiMetadataRegistry, PublicEndpointsRegistry};
-use Modules\ModuleQRProvisioning\Lib\{Accounts, Provisioning, QRProvisioningConf, TicketStore};
+use Modules\ModuleQRProvisioning\Lib\{Accounts, Options, Provisioning, QRProvisioningConf, TicketStore};
 use Modules\ModuleQRProvisioning\Lib\RestAPI\Inline;
-use Modules\ModuleQRProvisioning\Models\{ProvisioningRate, ProvisioningTickets};
+use Modules\ModuleQRProvisioning\Models\{ProvisioningRate, ProvisioningSettings, ProvisioningTickets};
 use Phalcon\Annotations\Adapter\Memory as Annotations;
 use Phalcon\Db\Adapter\Pdo\Sqlite;
 use Phalcon\Di\FactoryDefault;
@@ -51,7 +51,7 @@ $makeRoutes = new ReflectionMethod(RouterProvider::class, 'generateUniversalRout
 $mount = new ReflectionMethod(RouterProvider::class, 'mountRoutes');
 $routes = [];
 $classes = [];
-foreach (['Accounts', 'Profiles', 'Requests', 'Enrollments'] as $resource) {
+foreach (['Accounts', 'Profiles', 'Requests', 'Enrollments', 'Settings'] as $resource) {
     $class = 'Modules\\ModuleQRProvisioning\\Lib\\RestAPI\\' . $resource . '\\Controller';
     $classes[] = $class;
     $reflection = new ReflectionClass($class);
@@ -70,6 +70,7 @@ $id = str_repeat('a', 32);
 $router = $micro->getRouter();
 foreach ([
     ['GET', "$base/accounts/"], ['GET', "$base/profiles/"], ['GET', "$base/requests/"],
+    ['GET', "$base/settings/"], ['POST', "$base/settings/"],
     ['GET', "$base/requests/$id"], ['DELETE', "$base/requests/$id"], ['POST', "$base/requests/"],
     ['POST', "$base/requests/$id:qr"], ['POST', "$base/requests/$id:email"], ['POST', "$base/enrollments/"], ['POST', "$base/enrollments"],
     ['GET', "$base/enrollments:linphone"],
@@ -78,7 +79,7 @@ foreach ([
     $router->handle($url);
     check($router->wasMatched(), "Core generated $verb $url");
 }
-foreach (['accounts/', 'profiles/', 'requests/', "requests/$id:qr", "requests/$id:email"] as $route) {
+foreach (['accounts/', 'profiles/', 'requests/', 'settings/', "requests/$id:qr", "requests/$id:email"] as $route) {
     check(!$registry->isPublicEndpoint("$base/$route"), 'Administrative resource is private: ' . $route);
 }
 check($registry->isPublicEndpoint("$base/enrollments/"), 'Custom enrollment registered as public bearer endpoint');
@@ -175,7 +176,7 @@ $di->setShared('ModuleQRProvisioning_module_db', $db);
 
 $updater = new UpdateDatabase();
 $updater->setDI($di);
-foreach ([ProvisioningTickets::class, ProvisioningRate::class] as $model) {
+foreach ([ProvisioningTickets::class, ProvisioningRate::class, ProvisioningSettings::class] as $model) {
     check($updater->createUpdateDbTableByAnnotations($model), 'Core installer generated module SQLite schema');
 }
 $store = TicketStore::fromPbx();
@@ -191,6 +192,12 @@ $rows = $accounts->list('fallback.test');
 check(count($rows) === 2, 'Only employee SIP peers are listed');
 $enabled = array_values(array_filter($rows, static fn ($row) => $row['id'] === '12'))[0];
 check($enabled['auth_username'] === '101-pbx' && $enabled['port'] === 25061 && $enabled['transport'] === 'tls', 'Native auth suffix and external port');
+$settingsController = new ReflectionClass(\Modules\ModuleQRProvisioning\Lib\RestAPI\Settings\Controller::class);
+$_SERVER['HTTP_HOST'] = $vpnHost;
+$settingsResponse = $settingsController->getMethod('pbxDefaults')->invoke($settingsController->newInstanceWithoutConstructor());
+unset($_SERVER['HTTP_HOST']);
+check($settingsResponse === ['pbx' => ['server' => 'pbx.example.test', 'ports' => ['udp' => 25060, 'tcp' => 25060, 'tls' => 25061]]],
+    'Settings expose the PBX SIP host and transport ports without account data');
 check(!str_contains(json_encode($rows), 'secret') && !array_key_exists('password', $accounts->one('12', 'fallback.test')), 'Listing and default retrieval omit credentials');
 check($accounts->one('12', 'fallback.test', true)['password'] === 'test-secret', 'Explicit scoped credential lookup');
 rejects(static fn () => $accounts->one('13', 'fallback.test', true), 'disabled_account', 409);
@@ -274,6 +281,21 @@ $afterPasswordChange = $provisioner->create($tabInput, 'admin', $httpOrigin, $vp
 check($beforePasswordChange['id'] !== $afterPasswordChange['id'], 'Password changes replace stale tab QR on open');
 check($provisioner->status($beforePasswordChange['id'], 'admin')['state'] === 'revoked', 'Old tab ticket revoked');
 echo "PASS Employee tab ticket invalidation after a SIP password change\n";
+
+$store->saveServerDefaults(Options::serverDefaults([
+    'server' => 'sip.shared.example.test', 'port' => 5070, 'transport' => 'tcp',
+    'voicemail_number' => '*90', 'expires_in' => 30,
+]));
+$withDefaults = $provisioner->create(array_replace($tabInput, ['server' => 'ignored.example.test',
+    'port' => 5090, 'expires_in' => 1, 'caller_id_method' => 'remote_party_id']), 'admin', $httpOrigin, $vpnHost);
+$saved = json_decode($store->owned($withDefaults['id'], 'admin')['options'], true, flags: JSON_THROW_ON_ERROR);
+check($withDefaults['id'] !== $afterPasswordChange['id'] && $withDefaults['expires_at'] - $withDefaults['created_at'] === 1800,
+    'A changed server setting refreshes the QR using the global lifetime');
+check($saved['domain'] === 'sip.shared.example.test' && $saved['port'] === 5070 && $saved['transport'] === 'tcp'
+    && $saved['voicemail_number'] === '*90' && $saved['caller_id_method'] === 'remote_party_id',
+    'The employee tab applies global SIP settings and retains Caller ID selection');
+$store->saveServerDefaults(Options::serverDefaults([]));
+echo "PASS Employee tab global defaults and Caller ID selection\n";
 
 $mail = new class {
     public static array $delivery = [];

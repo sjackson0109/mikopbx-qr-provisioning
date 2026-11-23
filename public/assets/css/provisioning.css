@@ -102,6 +102,7 @@
 #qr-provisioning-ui .qrp-switch[aria-checked="true"] span::after { left: 19px; }
 
 #qr-provisioning-ui .qrp-button { margin: 0; text-decoration: none; }
+#qr-provisioning-ui .qrp-spaced-button { margin-top: 12px; }
 #qr-provisioning-ui .qrp-preview img {
     display: block;
     width: min(100%, 232px);

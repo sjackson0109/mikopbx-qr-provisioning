@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 return [
+    'qr_server_defaults' => 'Server defaults',
+    'qr_server_defaults_note' => 'These settings apply to all employees. Leave the SIP server or port blank to use the PBX defaults.',
+    'qr_automatic' => 'Automatic',
+    'qr_save_defaults' => 'Save defaults',
+    'qr_defaults_saved' => 'Server defaults saved.',
     'qr_open' => 'QR Provisioning',
     'qr_accounts' => 'Employee SIP accounts',
     'qr_search' => 'Search employees',
