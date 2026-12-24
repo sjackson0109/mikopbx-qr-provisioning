@@ -27,20 +27,6 @@ From the employee tab, an administrator can email the active one-time QR as a PN
 
 Linphone has been tried on a mobile phone against a live PBX. The other profiles have not been exercised on third-party devices. [Compatibility notes and test steps](docs/COMPATIBILITY.md) · [API and enrollment examples](docs/API.md) · [Custom JSON schema](docs/provisioning.schema.json) · [Türkçe](README.tr.md)
 
-## Theming
-
-Both pages keep the light Semantic UI look by default. The employee tab is a separate framed page, so it also loads the PBX's `css/custom.css`. A theme there can override the variables at the top of `provisioning.css` for both pages. Use a more specific selector, because the module's stylesheet loads later:
-
-```css
-body #qr-provisioning-ui {
-    --qr-panel: #4a4a4a; --qr-input: #3a3a3a; --qr-selected: #6a6a6a;
-    --qr-text: #fff; --qr-muted: #d6d6d6; --qr-border: #7a7a7a;
-    color-scheme: dark;
-}
-```
-
-The QR image always keeps a white background so that scanners can read it.
-
 ## Security and lifecycle
 
 - An enrollment QR is a bearer credential. It is valid for up to 24 hours by default and can be set to 1–1440 minutes. The first successful redemption consumes it. The QR itself provides no identity or device verification. [3CX V20 duration reference](https://www.3cx.de/forum/threads/qr-code-ablaufzeit-v20.121547/)

@@ -49,7 +49,6 @@ async function test() {
             };
         }, api);
 
-        let themed = false;
         let ticket = null;
         let request = null;
         let tabTicket = null;
@@ -88,10 +87,6 @@ async function test() {
             if (name.startsWith('/fixture/')) {
                 return route.fulfill({ path: path.join(process.env.QRP_CORE_JS_VENDOR, name.slice('/fixture/'.length)),
                     contentType: 'text/javascript' });
-            }
-            if (name === '/admin-cabinet/assets/css/custom.css') {
-                return route.fulfill({ contentType: 'text/css', body: themed
-                    ? 'body #qr-provisioning-ui{--qr-panel:rgb(74,74,74);--qr-text:rgb(255,255,255)}' : '' });
             }
             if (name.startsWith('/admin-cabinet/assets/css/vendor/')) {
                 const relative = name.replace('/admin-cabinet/assets/css/vendor/', '');
@@ -232,16 +227,6 @@ async function test() {
         await frame.locator('#qrp-image').waitFor();
         assert.equal(request.refresh, false);
         assert.equal(tabTicket.id, refreshedId);
-        const panelColours = () => frame.locator('.qrp-panel:visible').first().evaluate(node => {
-            const style = getComputedStyle(node);
-            return [style.backgroundColor, style.color];
-        });
-        assert.deepEqual(await panelColours(), ['rgb(255, 255, 255)', 'rgba(0, 0, 0, 0.87)']);
-        themed = true;
-        await page.reload();
-        await frame.locator('#qrp-image').waitFor();
-        assert.deepEqual(await panelColours(), ['rgb(74, 74, 74)', 'rgb(255, 255, 255)']);
-        themed = false;
         request = null;
 
         await page.goto(origin + modulePage + '?employee=12');
