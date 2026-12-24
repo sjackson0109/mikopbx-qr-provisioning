@@ -99,15 +99,19 @@ function initializeQrProvisioning() {
     target.textContent = "";
     const search = named("search").value.trim().toLocaleLowerCase();
     accounts.filter((account) => [account.extension, account.display_name, account.auth_username].some((value) => value.toLocaleLowerCase().indexOf(search) >= 0)).forEach((account) => {
+      var _a2;
       const row = element("tr");
       if (selected && selected.id === account.id) row.className = "qrp-selected-row";
-      const endpoint = (account.server.indexOf(":") >= 0 && account.server.charAt(0) !== "[" ? "[" + account.server + "]" : account.server) + ":" + account.port;
+      const transport = defaults.transport || account.transport;
+      const server = defaults.server || account.server;
+      const port = defaults.port || ((_a2 = account.ports) == null ? void 0 : _a2[transport]) || account.port;
+      const endpoint = (server.indexOf(":") >= 0 && server.charAt(0) !== "[" ? "[" + server + "]" : server) + ":" + port;
       [
         account.extension,
         account.display_name,
         account.auth_username,
         endpoint,
-        account.transport.toUpperCase(),
+        transport.toUpperCase(),
         tr(account.status)
       ].forEach((value) => row.appendChild(element("td", value)));
       const action = element("td");
@@ -390,6 +394,7 @@ function initializeQrProvisioning() {
       expires_in: Number(named("default_expires_in").value)
     }).then((settings) => {
       fillDefaults(settings);
+      showAccounts();
       notice("defaults_saved");
     }).catch(error).finally(() => {
       button.disabled = false;
@@ -410,6 +415,7 @@ function initializeQrProvisioning() {
     profiles.forEach((item) => {
       const option = element("option", tr(item.label));
       option.value = item.id;
+      option.selected = item.id === "linphone";
       named("profile").appendChild(option);
     });
     fillModes();

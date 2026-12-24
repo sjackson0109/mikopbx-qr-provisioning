@@ -114,9 +114,13 @@ function initializeQrProvisioning() {
             .some(value => value.toLocaleLowerCase().indexOf(search) >= 0)).forEach(account => {
             const row = element('tr');
             if (selected && selected.id === account.id) row.className = 'qrp-selected-row';
-            const endpoint = (account.server.indexOf(':') >= 0 && account.server.charAt(0) !== '['
-                ? '[' + account.server + ']' : account.server) + ':' + account.port;
-            [account.extension, account.display_name, account.auth_username, endpoint, account.transport.toUpperCase(),
+            // Show what a new code will contain: the saved server defaults override the account's own values.
+            const transport = defaults.transport || account.transport;
+            const server = defaults.server || account.server;
+            const port = defaults.port || account.ports?.[transport] || account.port;
+            const endpoint = (server.indexOf(':') >= 0 && server.charAt(0) !== '['
+                ? '[' + server + ']' : server) + ':' + port;
+            [account.extension, account.display_name, account.auth_username, endpoint, transport.toUpperCase(),
                 tr(account.status)].forEach(value => row.appendChild(element('td', value)));
 
             const action = element('td');
@@ -398,6 +402,7 @@ function initializeQrProvisioning() {
             expires_in: Number(named('default_expires_in').value)
         }).then(settings => {
             fillDefaults(settings);
+            showAccounts();
             notice('defaults_saved');
         }).catch(error).finally(() => { button.disabled = false; });
     });
@@ -415,6 +420,8 @@ function initializeQrProvisioning() {
         profiles.forEach(item => {
             const option = element('option', tr(item.label));
             option.value = item.id;
+            // The employee tab issues a code for the selected profile as soon as it opens.
+            option.selected = item.id === 'linphone';
             named('profile').appendChild(option);
         });
         fillModes();
