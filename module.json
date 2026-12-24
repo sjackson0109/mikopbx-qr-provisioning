@@ -2,7 +2,7 @@
   "moduleUniqueID": "ModuleQRProvisioning",
   "developer": "Independent Developer",
   "support_email": "ertan.kucukoglu@gmail.com",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "min_pbx_version": "2026.8.2",
   "module_type": "utility"
 }
