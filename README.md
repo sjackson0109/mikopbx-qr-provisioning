@@ -7,7 +7,9 @@ ModuleQRProvisioning adds a **QR Provisioning** tab to saved employee records. O
 1. Open MikoPBX **2026.8.2 or later** at its HTTP or HTTPS address. The module targets PHP 8.4 and was checked with Core 2026.8.2 and 2026.9.5.
 2. In **Modules → Upload Module**, select `ModuleQRProvisioning.zip`, then enable **QR Provisioning**. The package includes QR encoder dependencies.
 3. Open a saved account under **Employees** and select the **QR Provisioning** tab. Confirm the SIP host and port reachable by the phone. Use **Refresh QR** after editing the settings.
-4. For secure enrollment, scan within the intended application. For Groundwire, follow the on-screen manual setup and choose Caller ID Method in its advanced account settings.
+4. Linphone is selected first on both pages. A code works only in the application it was created for: Linphone reports an invalid URI for a Custom Mobile Application code. For secure enrollment, scan within the intended application. For Groundwire, follow the on-screen manual setup and choose Caller ID Method in its advanced account settings.
+
+The employee table shows the server, port and transport a new code will contain, after the saved server defaults are applied. With the transport left on Automatic, accounts that allow more than one transport get UDP. If phones connect from outside your network, check which port your router forwards and set the transport to match.
 
 Enrollment links use the same scheme, host and web port used to open the PBX. When using HTTP over a VPN, the phone also needs access to that address through the VPN. HTTP itself leaves the token and SIP password unencrypted. The SIP host, transport and port are independent of the web connection.
 
@@ -23,7 +25,21 @@ From the employee tab, an administrator can email the active one-time QR as a PN
 | Linphone | One-time HTTP/HTTPS QR link returning native remote provisioning XML | — | Official provisioning XML and mobile QR behavior. May replace the first SIP account |
 | Generic SIP | `sip:` or `sips:` URI | — | RFC 3261 URI. Suitable for addressing an extension. Account credentials are entered separately |
 
-No third-party device or live PBX was exercised. [Compatibility notes and test steps](docs/COMPATIBILITY.md) · [API and enrollment examples](docs/API.md) · [Custom JSON schema](docs/provisioning.schema.json) · [Türkçe](README.tr.md)
+Linphone has been tried on a mobile phone against a live PBX. The other profiles have not been exercised on third-party devices. [Compatibility notes and test steps](docs/COMPATIBILITY.md) · [API and enrollment examples](docs/API.md) · [Custom JSON schema](docs/provisioning.schema.json) · [Türkçe](README.tr.md)
+
+## Theming
+
+Both pages keep the light Semantic UI look by default. The employee tab is a separate framed page, so it also loads the PBX's `css/custom.css`. A theme there can override the variables at the top of `provisioning.css` for both pages. Use a more specific selector, because the module's stylesheet loads later:
+
+```css
+body #qr-provisioning-ui {
+    --qr-panel: #4a4a4a; --qr-input: #3a3a3a; --qr-selected: #6a6a6a;
+    --qr-text: #fff; --qr-muted: #d6d6d6; --qr-border: #7a7a7a;
+    color-scheme: dark;
+}
+```
+
+The QR image always keeps a white background so that scanners can read it.
 
 ## Security and lifecycle
 

@@ -49,6 +49,7 @@ async function test() {
             };
         }, api);
 
+        let themed = false;
         let ticket = null;
         let request = null;
         let tabTicket = null;
@@ -87,6 +88,10 @@ async function test() {
             if (name.startsWith('/fixture/')) {
                 return route.fulfill({ path: path.join(process.env.QRP_CORE_JS_VENDOR, name.slice('/fixture/'.length)),
                     contentType: 'text/javascript' });
+            }
+            if (name === '/admin-cabinet/assets/css/custom.css') {
+                return route.fulfill({ contentType: 'text/css', body: themed
+                    ? 'body #qr-provisioning-ui{--qr-panel:rgb(74,74,74);--qr-text:rgb(255,255,255)}' : '' });
             }
             if (name.startsWith('/admin-cabinet/assets/css/vendor/')) {
                 const relative = name.replace('/admin-cabinet/assets/css/vendor/', '');
@@ -173,6 +178,12 @@ async function test() {
         assert.equal(await qrRoot.locator('[name=profile]').evaluate(node => getComputedStyle(node).fontFamily), coreFont);
         assert.match(coreFont, /Lato/);
         assert.equal(await frame.locator('[name=theme]').count(), 0);
+        assert.equal(await frame.locator('[name="profile"]').inputValue(), 'linphone');
+        assert.equal(request.profile, 'linphone');
+        // The custom profile shows two fields, which this layout check needs.
+        await frame.locator('[name="profile"]').selectOption('custom');
+        await frame.locator('#qrp-image').waitFor();
+        assert.equal(request.profile, 'custom');
         const bounds = await frame.locator('.qrp-grid').evaluate(grid => {
             const fields = Array.from(grid.querySelectorAll('input, select')).filter(node => node.getClientRects().length);
             const rect = node => node.getBoundingClientRect().toJSON();
@@ -205,12 +216,12 @@ async function test() {
         assert.match(page.url(), /\/extensions\/modify\/12/);
         await page.getByRole('link', { name: 'General settings' }).click();
         await frame.locator('#qrp-image').waitFor({ state: 'hidden' });
-        assert.equal(tabRequestCount, 1);
+        assert.equal(tabRequestCount, 2);
         const firstTabId = tabTicket.id;
         await tab.click();
         await regenerate.waitFor();
         await frame.locator('#qrp-image').waitFor();
-        assert.equal(tabRequestCount, 2);
+        assert.equal(tabRequestCount, 3);
         assert.equal(tabTicket.id, firstTabId);
         await regenerate.click();
         await frame.locator('#qrp-image').waitFor();
@@ -221,6 +232,16 @@ async function test() {
         await frame.locator('#qrp-image').waitFor();
         assert.equal(request.refresh, false);
         assert.equal(tabTicket.id, refreshedId);
+        const panelColours = () => frame.locator('.qrp-panel:visible').first().evaluate(node => {
+            const style = getComputedStyle(node);
+            return [style.backgroundColor, style.color];
+        });
+        assert.deepEqual(await panelColours(), ['rgb(255, 255, 255)', 'rgba(0, 0, 0, 0.87)']);
+        themed = true;
+        await page.reload();
+        await frame.locator('#qrp-image').waitFor();
+        assert.deepEqual(await panelColours(), ['rgb(74, 74, 74)', 'rgb(255, 255, 255)']);
+        themed = false;
         request = null;
 
         await page.goto(origin + modulePage + '?employee=12');
@@ -228,7 +249,11 @@ async function test() {
         assert.equal(await page.locator('#qrp-http-note').isVisible(), http);
         assert.match(await page.locator('#qrp-http-note').textContent(), /yalnızca güvenilir bir VPN/);
         assert.equal(await page.getByText('Open this page over HTTPS to manage provisioning.').count(), 0);
+        assert.equal(await page.locator('[name="profile"]').inputValue(), 'linphone');
+        await page.locator('[name="profile"]').selectOption('custom');
         assert.equal(await page.locator('[name="caller_id_method"]').inputValue(), 'p_preferred_identity');
+        const endpointCells = async () => (await page.locator('#qrp-accounts tr').first().locator('td').allTextContents()).slice(3, 5);
+        assert.deepEqual(await endpointCells(), ['sip.example.test:5060', 'UDP']);
 
         await page.emulateMedia({ colorScheme: 'dark' });
         assert.equal(await page.locator('#qr-provisioning-ui').evaluate(node => getComputedStyle(node).colorScheme), 'light');
@@ -262,6 +287,7 @@ async function test() {
         await page.locator('#qrp-defaults button[type="submit"]:enabled').waitFor();
         assert.equal(serverDefaults.server, undefined);
         assert.equal(serverDefaults.port, undefined);
+        assert.deepEqual(await endpointCells(), ['sip.example.test:5061', 'TLS']);
         assert.equal(await page.locator('[name="default_port"]').inputValue(), '25061');
         await page.locator('[name="default_port"]').fill('5061');
         await page.locator('[name="default_voicemail_number"]').fill('*90');
