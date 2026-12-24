@@ -13,7 +13,6 @@ $qrEmployee ??= '';
     <link rel="stylesheet" href="/admin-cabinet/assets/css/vendor/semantic/reset.min.css">
     <link rel="stylesheet" href="/admin-cabinet/assets/css/vendor/semantic/site.min.css">
     <link rel="stylesheet" href="/admin-cabinet/assets/css/vendor/semantic/button.min.css">
-    <link rel="stylesheet" href="/admin-cabinet/assets/css/custom.css">
 </head>
 <body>
 {% endif %}
