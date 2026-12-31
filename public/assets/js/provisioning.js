@@ -1,5 +1,5 @@
 function initializeQrProvisioning() {
-  var _a, _b;
+  var _a;
   const root = document.getElementById("qr-provisioning-ui");
   if (!root || root.dataset.initialized) return;
   const employeeTab = root.dataset.employee || "";
@@ -85,14 +85,12 @@ function initializeQrProvisioning() {
     const chosen = profile();
     const mode = named("mode").value;
     setVisible("caller_id_method", !!chosen.caller_id);
-    if (!employeeTab) {
-      const consent = chosen.credential && (mode === "direct" || mode === "manual" && isOn("copy"));
-      if (resetConsent || !consent) setSwitch("allow_sensitive", false);
-      named("allow_sensitive").hidden = !consent;
-      const note = mode === "token" ? "note_" + chosen.id : chosen.id === "custom" ? "note_custom_direct" : "note_" + chosen.id;
-      byId("profile-note").textContent = tr(note);
-    }
-    byId("generate").textContent = tr(employeeTab ? "refresh_qr" : mode === "manual" ? "manual_show" : "generate");
+    const consent = chosen.credential && (mode === "direct" || mode === "manual" && isOn("copy"));
+    if (resetConsent || !consent) setSwitch("allow_sensitive", false);
+    named("allow_sensitive").hidden = !consent;
+    const note = mode === "token" ? "note_" + chosen.id : chosen.id === "custom" ? "note_custom_direct" : "note_" + chosen.id;
+    byId("profile-note").textContent = tr(note);
+    byId("generate").textContent = tr(mode === "manual" ? "manual_show" : "generate");
   }
   function showAccounts() {
     const target = byId("accounts");
@@ -138,32 +136,31 @@ function initializeQrProvisioning() {
   function choose(account) {
     selected = account;
     clearPreview();
-    byId("selected").textContent = account.extension + " \xB7 " + account.display_name;
-    if (!employeeTab) {
-      setSwitch("copy", false);
-      byId("refresh").disabled = false;
-      showAccounts();
-      refreshActive();
-    }
+    byId("selected").textContent = account.extension + " · " + account.display_name;
+    setSwitch("copy", false);
+    byId("refresh").disabled = false;
+    showAccounts();
+    refreshActive();
     refreshProfile(true);
     byId("fields").disabled = false;
     notice(null);
   }
   function fillDefaults({ pbx: connection = {}, ...settings }) {
-    var _a2, _b2, _c;
+    var _a2, _b, _c;
     defaults = settings;
     pbx = connection;
+    if (!defaultsForm) return;
     ["transport", "voicemail_number", "expires_in"].forEach((key) => {
       var _a3;
       named("default_" + key).value = (_a3 = settings[key]) != null ? _a3 : "";
     });
     automaticPort = pbxPort();
-    named("default_server").value = (_b2 = (_a2 = settings.server) != null ? _a2 : pbx.server) != null ? _b2 : "";
+    named("default_server").value = (_b = (_a2 = settings.server) != null ? _a2 : pbx.server) != null ? _b : "";
     named("default_port").value = (_c = settings.port) != null ? _c : automaticPort;
   }
   function pbxPort() {
-    var _a2, _b2;
-    return String((_b2 = (_a2 = pbx.ports) == null ? void 0 : _a2[named("default_transport").value || "udp"]) != null ? _b2 : "");
+    var _a2, _b;
+    return String((_b = (_a2 = pbx.ports) == null ? void 0 : _a2[named("default_transport").value || "udp"]) != null ? _b : "");
   }
   function clearPreview() {
     clearTimeout(expiryTimer);
@@ -179,11 +176,9 @@ function initializeQrProvisioning() {
       byId(id).hidden = true;
     });
     byId("preview-empty").hidden = false;
-    if (emailButton) {
-      emailButton.hidden = true;
-      emailStatus.hidden = true;
-      emailStatus.textContent = "";
-    }
+    emailButton.hidden = true;
+    emailStatus.hidden = true;
+    emailStatus.textContent = "";
   }
   function showManual(settings) {
     const list = byId("manual");
@@ -208,6 +203,9 @@ function initializeQrProvisioning() {
     });
     list.hidden = false;
   }
+  function recipientName() {
+    return selected.display_name + " (" + selected.email + ")";
+  }
   function showPreview(data) {
     clearPreview();
     previewId = data.id || null;
@@ -222,12 +220,10 @@ function initializeQrProvisioning() {
       byId("image").hidden = false;
       byId("download").href = imageUrl;
       byId("download").hidden = false;
-      if (emailButton && data.mode === "token") {
-        const email = selected == null ? void 0 : selected.email;
-        emailButton.hidden = !email;
-        emailStatus.hidden = false;
-        emailStatus.textContent = email ? tr("email_recipient").replace("%s", () => email) : tr("email_missing");
-      }
+      const email = data.mode === "token" && (selected == null ? void 0 : selected.email);
+      emailButton.hidden = !email;
+      emailStatus.hidden = false;
+      emailStatus.textContent = data.mode !== "token" ? tr("email_one_time") : email ? tr("email_recipient").replace("%s", recipientName) : tr("email_missing");
     }
     if (data.manual) showManual(data.manual);
     if (data.expires_at) {
@@ -250,7 +246,7 @@ function initializeQrProvisioning() {
       if (!rows.length) target.appendChild(element("p", tr("no_tickets"), "qrp-note"));
       rows.forEach((row) => {
         const item = element("div");
-        item.appendChild(element("span", tr(row.profile) + " \xB7 " + new Date(row.expires_at * 1e3).toLocaleString(document.documentElement.lang || void 0)));
+        item.appendChild(element("span", tr(row.profile) + " · " + new Date(row.expires_at * 1e3).toLocaleString(document.documentElement.lang || void 0)));
         const button = element("button", tr("revoke"), "ui basic button qrp-button");
         button.type = "button";
         button.addEventListener("click", () => revoke(row.id, button));
@@ -280,25 +276,20 @@ function initializeQrProvisioning() {
   named("profile").addEventListener("change", () => {
     fillModes();
     refreshProfile(true);
-    if (employeeTab) submitRequest(false);
   });
   named("mode").addEventListener("change", () => refreshProfile(true));
-  named("caller_id_method").addEventListener("change", () => {
-    if (employeeTab) submitRequest(false);
-  });
   ["copy", "allow_sensitive"].forEach((name) => {
-    var _a2;
-    (_a2 = named(name)) == null ? void 0 : _a2.addEventListener("click", () => {
+    named(name).addEventListener("click", () => {
       setSwitch(name, !isOn(name));
       refreshProfile(false);
     });
   });
-  (_a = byId("refresh")) == null ? void 0 : _a.addEventListener("click", refreshActive);
+  byId("refresh").addEventListener("click", refreshActive);
   byId("clear").addEventListener("click", clearPreview);
-  emailButton == null ? void 0 : emailButton.addEventListener("click", async () => {
+  emailButton.addEventListener("click", async () => {
     const id = previewId;
     const recipient = selected == null ? void 0 : selected.email;
-    if (!id || !recipient || emailButton.disabled || !window.confirm(tr("email_confirm").replace("%s", () => recipient))) return;
+    if (!id || !recipient || emailButton.disabled || !window.confirm(tr("email_confirm").replace("%s", recipientName))) return;
     emailButton.disabled = true;
     try {
       await request("/requests/" + id + ":email", "POST", { recipient });
@@ -329,26 +320,21 @@ function initializeQrProvisioning() {
       revealCopyField(value);
     }
   });
-  function submitRequest(refresh) {
+  function submitRequest() {
     if (!selected || byId("generate").disabled || !form.reportValidity()) return;
-    if (!employeeTab && !named("allow_sensitive").hidden && !isOn("allow_sensitive")) {
+    if (!named("allow_sensitive").hidden && !isOn("allow_sensitive")) {
       notice("error_consent");
       named("allow_sensitive").focus();
       return;
     }
     const accountId = selected.id;
     const data = { employee: accountId, profile: profile().id, mode: named("mode").value };
-    if (employeeTab) {
-      data.employee_tab = true;
-      data.refresh = refresh;
-    } else {
-      const { expires_in, ...serverSettings } = defaults;
-      Object.assign(data, serverSettings);
-      if (data.mode === "token") data.expires_in = expires_in;
-      data.allow_sensitive = isOn("allow_sensitive");
-      data.copy = isOn("copy");
-      setSwitch("allow_sensitive", false);
-    }
+    const { expires_in, ...serverSettings } = defaults;
+    Object.assign(data, serverSettings);
+    if (data.mode === "token") data.expires_in = expires_in;
+    data.allow_sensitive = isOn("allow_sensitive");
+    data.copy = isOn("copy");
+    setSwitch("allow_sensitive", false);
     const callerMethod = named("caller_id_method");
     if (!callerMethod.disabled) data.caller_id_method = callerMethod.value;
     clearPreview();
@@ -359,7 +345,7 @@ function initializeQrProvisioning() {
     request("/requests/", "POST", data).then((result) => {
       if (selected && selected.id === accountId) {
         showPreview(result);
-        if (!employeeTab && data.mode === "token") refreshActive();
+        if (data.mode === "token") refreshActive();
       }
     }).catch(error).finally(() => {
       byId("generate").disabled = false;
@@ -369,10 +355,9 @@ function initializeQrProvisioning() {
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    submitRequest(!!employeeTab);
+    submitRequest();
   });
-  if (employeeTab) window.addEventListener("qrp:employee-tab-open", () => submitRequest(false));
-  (_b = named("default_transport")) == null ? void 0 : _b.addEventListener("change", () => {
+  (_a = named("default_transport")) == null ? void 0 : _a.addEventListener("change", () => {
     const input = named("default_port");
     const useAutomatic = defaults.port == null && input.value === automaticPort;
     automaticPort = pbxPort();
@@ -407,11 +392,11 @@ function initializeQrProvisioning() {
   Promise.all([
     request("/accounts/" + accountQuery),
     request("/profiles/"),
-    defaultsForm ? request("/settings/") : null
+    request("/settings/")
   ]).then((results) => {
     accounts = results[0];
-    if (defaultsForm) fillDefaults(results[2]);
-    profiles = employeeTab ? results[1].filter((item) => item.modes.includes("token")).map((item) => ({ ...item, modes: ["token"] })) : results[1];
+    fillDefaults(results[2]);
+    profiles = results[1];
     profiles.forEach((item) => {
       const option = element("option", tr(item.label));
       option.value = item.id;
@@ -427,10 +412,9 @@ function initializeQrProvisioning() {
     const account = accounts.find((item) => item.id === employeeId && item.status === "enabled");
     if (account) {
       choose(account);
-      if (employeeTab) submitRequest(false);
-      else form.scrollIntoView({ block: "nearest" });
+      if (!employeeTab) form.scrollIntoView({ block: "nearest" });
     } else {
-      if (!employeeTab) showAccounts();
+      showAccounts();
       if (employeeId) notice("error_account");
     }
   }).catch(error);

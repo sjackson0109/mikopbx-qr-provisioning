@@ -95,15 +95,13 @@ function initializeQrProvisioning() {
         const chosen = profile();
         const mode = named('mode').value;
         setVisible('caller_id_method', !!chosen.caller_id);
-        if (!employeeTab) {
-            const consent = chosen.credential && (mode === 'direct' || (mode === 'manual' && isOn('copy')));
-            if (resetConsent || !consent) setSwitch('allow_sensitive', false);
-            named('allow_sensitive').hidden = !consent;
-            const note = mode === 'token' ? 'note_' + chosen.id
-                : (chosen.id === 'custom' ? 'note_custom_direct' : 'note_' + chosen.id);
-            byId('profile-note').textContent = tr(note);
-        }
-        byId('generate').textContent = tr(employeeTab ? 'refresh_qr' : mode === 'manual' ? 'manual_show' : 'generate');
+        const consent = chosen.credential && (mode === 'direct' || (mode === 'manual' && isOn('copy')));
+        if (resetConsent || !consent) setSwitch('allow_sensitive', false);
+        named('allow_sensitive').hidden = !consent;
+        const note = mode === 'token' ? 'note_' + chosen.id
+            : (chosen.id === 'custom' ? 'note_custom_direct' : 'note_' + chosen.id);
+        byId('profile-note').textContent = tr(note);
+        byId('generate').textContent = tr(mode === 'manual' ? 'manual_show' : 'generate');
     }
 
     function showAccounts() {
@@ -149,12 +147,10 @@ function initializeQrProvisioning() {
         selected = account;
         clearPreview();
         byId('selected').textContent = account.extension + ' · ' + account.display_name;
-        if (!employeeTab) {
-            setSwitch('copy', false);
-            byId('refresh').disabled = false;
-            showAccounts();
-            refreshActive();
-        }
+        setSwitch('copy', false);
+        byId('refresh').disabled = false;
+        showAccounts();
+        refreshActive();
         refreshProfile(true);
         byId('fields').disabled = false;
         notice(null);
@@ -163,6 +159,8 @@ function initializeQrProvisioning() {
     function fillDefaults({ pbx: connection = {}, ...settings }) {
         defaults = settings;
         pbx = connection;
+        // The defaults are for every extension, so only the module's own page can change them.
+        if (!defaultsForm) return;
         ['transport', 'voicemail_number', 'expires_in'].forEach(key => {
             named('default_' + key).value = settings[key] ?? '';
         });
@@ -187,11 +185,9 @@ function initializeQrProvisioning() {
         byId('copy-text').value = '';
         ['image', 'download', 'copy', 'copy-field', 'expiry', 'manual', 'clear'].forEach(id => { byId(id).hidden = true; });
         byId('preview-empty').hidden = false;
-        if (emailButton) {
-            emailButton.hidden = true;
-            emailStatus.hidden = true;
-            emailStatus.textContent = '';
-        }
+        emailButton.hidden = true;
+        emailStatus.hidden = true;
+        emailStatus.textContent = '';
     }
 
     function showManual(settings) {
@@ -213,6 +209,10 @@ function initializeQrProvisioning() {
         list.hidden = false;
     }
 
+    function recipientName() {
+        return selected.display_name + ' (' + selected.email + ')';
+    }
+
     function showPreview(data) {
         clearPreview();
         previewId = data.id || null;
@@ -227,12 +227,12 @@ function initializeQrProvisioning() {
             byId('image').hidden = false;
             byId('download').href = imageUrl;
             byId('download').hidden = false;
-            if (emailButton && data.mode === 'token') {
-                const email = selected?.email;
-                emailButton.hidden = !email;
-                emailStatus.hidden = false;
-                emailStatus.textContent = email ? tr('email_recipient').replace('%s', () => email) : tr('email_missing');
-            }
+            // Only a one-time code is safe to email: the others hold the password itself.
+            const email = data.mode === 'token' && selected?.email;
+            emailButton.hidden = !email;
+            emailStatus.hidden = false;
+            emailStatus.textContent = data.mode !== 'token' ? tr('email_one_time')
+                : email ? tr('email_recipient').replace('%s', recipientName) : tr('email_missing');
         }
         if (data.manual) showManual(data.manual);
         if (data.expires_at) {
@@ -288,22 +288,18 @@ function initializeQrProvisioning() {
     named('profile').addEventListener('change', () => {
         fillModes();
         refreshProfile(true);
-        if (employeeTab) submitRequest(false);
     });
     named('mode').addEventListener('change', () => refreshProfile(true));
-    named('caller_id_method').addEventListener('change', () => {
-        if (employeeTab) submitRequest(false);
-    });
     ['copy', 'allow_sensitive'].forEach(name => {
-        named(name)?.addEventListener('click', () => { setSwitch(name, !isOn(name)); refreshProfile(false); });
+        named(name).addEventListener('click', () => { setSwitch(name, !isOn(name)); refreshProfile(false); });
     });
-    byId('refresh')?.addEventListener('click', refreshActive);
+    byId('refresh').addEventListener('click', refreshActive);
     byId('clear').addEventListener('click', clearPreview);
-    emailButton?.addEventListener('click', async () => {
+    emailButton.addEventListener('click', async () => {
         const id = previewId;
         const recipient = selected?.email;
         if (!id || !recipient || emailButton.disabled
-            || !window.confirm(tr('email_confirm').replace('%s', () => recipient))) return;
+            || !window.confirm(tr('email_confirm').replace('%s', recipientName))) return;
         emailButton.disabled = true;
         try {
             await request('/requests/' + id + ':email', 'POST', { recipient });
@@ -335,26 +331,21 @@ function initializeQrProvisioning() {
         }
     });
 
-    function submitRequest(refresh) {
+    function submitRequest() {
         if (!selected || byId('generate').disabled || !form.reportValidity()) return;
-        if (!employeeTab && !named('allow_sensitive').hidden && !isOn('allow_sensitive')) {
+        if (!named('allow_sensitive').hidden && !isOn('allow_sensitive')) {
             notice('error_consent');
             named('allow_sensitive').focus();
             return;
         }
         const accountId = selected.id;
         const data = { employee: accountId, profile: profile().id, mode: named('mode').value };
-        if (employeeTab) {
-            data.employee_tab = true;
-            data.refresh = refresh;
-        } else {
-            const { expires_in, ...serverSettings } = defaults;
-            Object.assign(data, serverSettings);
-            if (data.mode === 'token') data.expires_in = expires_in;
-            data.allow_sensitive = isOn('allow_sensitive');
-            data.copy = isOn('copy');
-            setSwitch('allow_sensitive', false);
-        }
+        const { expires_in, ...serverSettings } = defaults;
+        Object.assign(data, serverSettings);
+        if (data.mode === 'token') data.expires_in = expires_in;
+        data.allow_sensitive = isOn('allow_sensitive');
+        data.copy = isOn('copy');
+        setSwitch('allow_sensitive', false);
         const callerMethod = named('caller_id_method');
         if (!callerMethod.disabled) data.caller_id_method = callerMethod.value;
         clearPreview();
@@ -365,7 +356,7 @@ function initializeQrProvisioning() {
         request('/requests/', 'POST', data).then(result => {
             if (selected && selected.id === accountId) {
                 showPreview(result);
-                if (!employeeTab && data.mode === 'token') refreshActive();
+                if (data.mode === 'token') refreshActive();
             }
         }).catch(error).finally(() => {
             byId('generate').disabled = false;
@@ -375,9 +366,8 @@ function initializeQrProvisioning() {
     }
     form.addEventListener('submit', event => {
         event.preventDefault();
-        submitRequest(!!employeeTab);
+        submitRequest();
     });
-    if (employeeTab) window.addEventListener('qrp:employee-tab-open', () => submitRequest(false));
 
     named('default_transport')?.addEventListener('change', () => {
         const input = named('default_port');
@@ -412,15 +402,13 @@ function initializeQrProvisioning() {
     notice('loading');
     const accountQuery = employeeTab ? '?employee=' + encodeURIComponent(employeeTab) : '';
     Promise.all([request('/accounts/' + accountQuery), request('/profiles/'),
-        defaultsForm ? request('/settings/') : null]).then(results => {
+        request('/settings/')]).then(results => {
         accounts = results[0];
-        if (defaultsForm) fillDefaults(results[2]);
-        profiles = employeeTab ? results[1].filter(item => item.modes.includes('token'))
-            .map(item => ({ ...item, modes: ['token'] })) : results[1];
+        fillDefaults(results[2]);
+        profiles = results[1];
         profiles.forEach(item => {
             const option = element('option', tr(item.label));
             option.value = item.id;
-            // The employee tab issues a code for the selected profile as soon as it opens.
             option.selected = item.id === 'linphone';
             named('profile').appendChild(option);
         });
@@ -433,10 +421,9 @@ function initializeQrProvisioning() {
         const account = accounts.find(item => item.id === employeeId && item.status === 'enabled');
         if (account) {
             choose(account);
-            if (employeeTab) submitRequest(false);
-            else form.scrollIntoView({ block: 'nearest' });
+            if (!employeeTab) form.scrollIntoView({ block: 'nearest' });
         } else {
-            if (!employeeTab) showAccounts();
+            showAccounts();
             if (employeeId) notice('error_account');
         }
     }).catch(error);

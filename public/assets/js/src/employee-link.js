@@ -38,18 +38,12 @@ $(function () {
         resizeObserver.observe(content);
     });
 
-    let wasActive = false;
     function activate() {
         const active = panel.classList.contains('active');
-        if (active && !wasActive) {
-            if (!frame.isConnected) {
-                frame.src = globalRootUrl + 'module-q-r-provisioning/module-q-r-provisioning/employee?employee=' + record[1];
-                panel.appendChild(frame);
-            } else {
-                frame.contentWindow.dispatchEvent(new Event('qrp:employee-tab-open'));
-            }
+        if (active && !frame.isConnected) {
+            frame.src = globalRootUrl + 'module-q-r-provisioning/module-q-r-provisioning/employee?employee=' + record[1];
+            panel.appendChild(frame);
         }
-        wasActive = active;
     }
     new MutationObserver(activate).observe(panel, { attributes: true, attributeFilter: ['class'] });
 

@@ -16,9 +16,8 @@ final class Accounts
             ->columns('u.email, u.language')
             ->where('u.id = :id:', ['id' => $id])
             ->getQuery()->execute()->getFirst();
-        $email = trim((string) ($user->email ?? ''));
         return [
-            'email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '',
+            'email' => self::validEmail($user->email ?? ''),
             'language' => (string) ($user->language ?? ''),
         ];
     }
@@ -54,9 +53,15 @@ final class Accounts
         return $account;
     }
 
+    private static function validEmail(mixed $value): string
+    {
+        $email = trim((string) $value);
+        return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+    }
+
     private function query(?string $id, bool $withPassword): iterable
     {
-        $columns = 'u.id as employee_id, u.username as display_name, e.number, e.id as extension_id, '
+        $columns = 'u.id as employee_id, u.username as display_name, u.email, e.number, e.id as extension_id, '
             . 's.id as peer_id, s.uniqid, s.disabled, s.transport';
         if ($withPassword) {
             $columns .= ', s.secret';
@@ -86,6 +91,7 @@ final class Accounts
             'username' => $extension,
             'auth_username' => $extension . $connection['auth_suffix'],
             'display_name' => (string) $row->display_name ?: $extension,
+            'email' => self::validEmail($row->email),
             'server' => $connection['server'],
             'port' => $connection['ports'][$transport],
             'ports' => $connection['ports'],

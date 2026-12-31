@@ -6,14 +6,14 @@ ModuleQRProvisioning adds a **QR Provisioning** tab to saved employee records. O
 
 1. Open MikoPBX **2026.8.2 or later** at its HTTP or HTTPS address. The module targets PHP 8.4 and was checked with Core 2026.8.2 and 2026.9.5.
 2. In **Modules → Upload Module**, select `ModuleQRProvisioning.zip`, then enable **QR Provisioning**. The package includes QR encoder dependencies.
-3. Open a saved account under **Employees** and select the **QR Provisioning** tab. Confirm the SIP host and port reachable by the phone. Use **Refresh QR** after editing the settings.
+3. Open a saved account under **Employees** and select the **QR Provisioning** tab. Confirm the SIP host and port reachable by the phone. Choose the application and press **Generate**. The tab offers the same applications and options as the module's own page; only the server defaults are changed there.
 4. Linphone is selected first on both pages. A code works only in the application it was created for: Linphone reports an invalid URI for a Custom Mobile Application code. For secure enrollment, scan within the intended application. For Groundwire, follow the on-screen manual setup and choose Caller ID Method in its advanced account settings.
 
 The employee table shows the server, port and transport a new code will contain, after the saved server defaults are applied. With the transport left on Automatic, accounts that allow more than one transport get UDP. If phones connect from outside your network, check which port your router forwards and set the transport to match.
 
 Enrollment links use the same scheme, host and web port used to open the PBX. When using HTTP over a VPN, the phone also needs access to that address through the VPN. HTTP itself leaves the token and SIP password unencrypted. The SIP host, transport and port are independent of the web connection.
 
-From the employee tab, an administrator can email the active one-time QR as a PNG to the employee's saved address. The PBX uses the SMTP transport configured in **Mail and Notifications**. The attachment is kept in memory during sending. Email notifications must be enabled.
+From either page, an administrator can email a one-time QR as a PNG to the employee's saved address. Codes that hold the SIP password itself cannot be emailed. The PBX uses the SMTP transport configured in **Mail and Notifications**. The attachment is kept in memory during sending. Email notifications must be enabled.
 
 ## Profile support
 

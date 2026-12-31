@@ -39,6 +39,7 @@ return [
     'qr_email_send' => 'Send by email',
     'qr_email_recipient' => 'Recipient: %s',
     'qr_email_missing' => 'No valid email address is saved on this employee record.',
+    'qr_email_one_time' => 'This code can’t be emailed because it isn’t a one-time code. Choose an application with a one-time code, such as Linphone.',
     'qr_email_confirm' => 'Send this one-time QR code to %s?',
     'qr_email_sent' => 'Email sent to the employee.',
     'qr_error_mail_recipient' => 'The saved email address has changed. Reload the employee record and try again.',

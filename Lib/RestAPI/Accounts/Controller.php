@@ -34,9 +34,6 @@ final class Controller extends Inline
         $list = $employee === null
             ? $accounts->list($host)
             : [$accounts->one(Provisioning::employeeId($employee), $host)];
-        if ($employee !== null) {
-            $list[0]['email'] = $accounts->contact($list[0]['id'])['email'];
-        }
         foreach ($list as &$account) {
             unset($account['binding']);
         }

@@ -51,8 +51,7 @@ async function test() {
 
         let ticket = null;
         let request = null;
-        let tabTicket = null;
-        let tabRequestCount = 0;
+        let requestCount = 0;
         let mailRequests = 0;
         let serverDefaults = { expires_in: 1440, voicemail_number: '' };
         const pbxDefaults = { server: 'pbx.example.test', ports: { udp: 25060, tcp: 25060, tls: 25061 } };
@@ -99,8 +98,9 @@ async function test() {
                     contentType: name.endsWith('.css') ? 'text/css' : 'text/javascript' });
             }
             if (name === api + '/accounts/') {
-                if (url.searchParams.get('employee') === '12') return route.fulfill({ json: envelope([{ ...account, email: recipient }]) });
-                return route.fulfill({ json: envelope([account, { ...account, id: '13', extension: '103',
+                const listed = { ...account, email: recipient };
+                if (url.searchParams.get('employee') === '12') return route.fulfill({ json: envelope([listed]) });
+                return route.fulfill({ json: envelope([listed, { ...account, id: '13', extension: '103', email: '',
                     display_name: 'Deniz Kaya', auth_username: '103-pbx', status: 'disabled' }]) });
             }
             if (name === api + '/profiles/') return route.fulfill({ json: envelope(fixture.profiles) });
@@ -111,21 +111,14 @@ async function test() {
                 }
                 return route.fulfill({ json: envelope({ ...serverDefaults, pbx: pbxDefaults }) });
             }
-            if (name === api + '/requests/' + tabTicket?.id + ':email' && route.request().method() === 'POST') {
+            if (name === api + '/requests/' + ticket?.id + ':email' && route.request().method() === 'POST') {
                 assert.deepEqual(route.request().postDataJSON(), { recipient });
                 mailRequests++;
                 return route.fulfill({ json: envelope({ sent: true }) });
             }
             if (name === api + '/requests/' && route.request().method() === 'POST') {
                 request = route.request().postDataJSON();
-                if (request.employee_tab) {
-                    tabRequestCount++;
-                    if (!tabTicket || request.refresh) {
-                        tabTicket = { id: tabRequestCount.toString(16).padStart(32, '0'), mode: 'token', profile: request.profile,
-                            expires_at: Math.floor(Date.now() / 1000) + serverDefaults.expires_in * 60 };
-                    }
-                    return route.fulfill({ status: 201, json: envelope({ ...tabTicket, qr_png: fixture.image }) });
-                }
+                requestCount++;
                 if (request.mode === 'manual') {
                     return route.fulfill({ json: envelope({ manual: { title: request.display_name, username: '101',
                         auth_username: request.auth_username, domain: 'sip.example.test:5060',
@@ -153,31 +146,47 @@ async function test() {
         assert.equal(await page.locator('iframe').count(), 0);
         await tab.click();
         const frame = page.frameLocator('iframe[title="QR Provizyonu"]');
-        const regenerate = frame.getByRole('button', { name: 'QR’ı yenile', exact: true });
-        await frame.locator('#qrp-image').waitFor();
-        assert.equal(mailRequests, 0);
-        const sendMail = frame.getByRole('button', { name: 'E-posta gönder', exact: true });
-        await frame.locator('#qrp-email-status').getByText(recipient, { exact: false }).waitFor();
-        page.once('dialog', async dialog => {
-            assert.match(dialog.message(), /employee@example\.test/);
-            await dialog.dismiss();
-        });
-        await sendMail.click();
-        assert.equal(mailRequests, 0);
-        page.once('dialog', dialog => dialog.accept());
-        await sendMail.click();
-        await frame.locator('#qrp-email-status').getByText('E-posta çalışana gönderildi.').waitFor();
-        assert.equal(mailRequests, 1);
+        const apps = view => view.locator('[name="profile"] option').evaluateAll(items => items.map(item => item.value + ':' + item.textContent));
+        const fields = view => view.locator('#qrp-form [name], #qrp-form button, .qrp-actions > *').evaluateAll(items => items.map(item => item.name || item.id));
+        // Sends the one-time code after asking, and never sends a code that holds the password.
+        const checkEmail = async view => {
+            const send = view.getByRole('button', { name: 'E-posta gönder', exact: true });
+            const status = view.locator('#qrp-email-status');
+            const before = mailRequests;
+            await view.locator('[name="profile"]').selectOption('linphone');
+            await view.locator('#qrp-generate').click();
+            await status.getByText('Alıcı: Çağrı Şen (' + recipient + ')').waitFor();
+            page.once('dialog', async dialog => {
+                assert.match(dialog.message(), /Çağrı Şen \(employee@example\.test\)/);
+                await dialog.dismiss();
+            });
+            await send.click();
+            assert.equal(mailRequests, before);
+            page.once('dialog', dialog => dialog.accept());
+            await send.click();
+            await status.getByText('E-posta çalışana gönderildi.').waitFor();
+            assert.equal(mailRequests, before + 1);
+            await view.locator('[name="profile"]').selectOption('vital');
+            await view.getByRole('switch', { name: 'SIP parolasının paylaşılmasına izin veriyorum' }).click();
+            await view.locator('#qrp-generate').click();
+            await status.getByText('tek kullanımlık olmadığı').waitFor();
+            assert.equal(await send.isVisible(), false);
+        };
+        await frame.locator('#qrp-selected').getByText('101 · Çağrı Şen').waitFor();
+        assert.equal(requestCount, 0);
+        const tabApps = await apps(frame);
+        const tabFields = await fields(frame);
+        assert.equal(tabApps.length, fixture.profiles.length);
+        await checkEmail(frame);
         const qrRoot = frame.locator('#qr-provisioning-ui');
         const coreFont = await page.locator('#native-input').evaluate(node => getComputedStyle(node).fontFamily);
         assert.equal(await qrRoot.locator('[name=profile]').evaluate(node => getComputedStyle(node).fontFamily), coreFont);
         assert.match(coreFont, /Lato/);
         assert.equal(await frame.locator('[name=theme]').count(), 0);
-        assert.equal(await frame.locator('[name="profile"]').inputValue(), 'linphone');
-        assert.equal(request.profile, 'linphone');
-        // The custom profile shows two fields, which this layout check needs.
+        // The custom profile shows every field, which this layout check needs.
         await frame.locator('[name="profile"]').selectOption('custom');
-        await frame.locator('#qrp-image').waitFor();
+        await frame.locator('#qrp-generate').click();
+        await frame.locator('#qrp-email-status').getByText(recipient, { exact: false }).waitFor();
         assert.equal(request.profile, 'custom');
         const bounds = await frame.locator('.qrp-grid').evaluate(grid => {
             const fields = Array.from(grid.querySelectorAll('input, select')).filter(node => node.getClientRects().length);
@@ -202,31 +211,20 @@ async function test() {
         }));
         await captureFrame('mobile');
         await page.setViewportSize({ width: 1280, height: 900 });
-        assert.equal(request.refresh, false);
-        assert.equal(request.expires_in, undefined);
-        assert.equal(await frame.locator('#qrp-defaults, #qrp-tickets, [name="server"], [name="copy"]').count(), 0);
+        assert.equal(request.expires_in, 1440);
+        assert.equal(await frame.locator('#qrp-defaults').count(), 0);
+        await frame.locator('#qrp-tickets').getByRole('button', { name: 'İptal et' }).waitFor();
         assert.equal(request.employee, '12');
         assert.equal(await frame.locator('#qrp-accounts-title').isVisible(), false);
         assert.equal(await frame.locator('#qrp-http-note').isVisible(), http);
         assert.match(page.url(), /\/extensions\/modify\/12/);
         await page.getByRole('link', { name: 'General settings' }).click();
         await frame.locator('#qrp-image').waitFor({ state: 'hidden' });
-        assert.equal(tabRequestCount, 2);
-        const firstTabId = tabTicket.id;
+        const made = requestCount;
         await tab.click();
-        await regenerate.waitFor();
         await frame.locator('#qrp-image').waitFor();
-        assert.equal(tabRequestCount, 3);
-        assert.equal(tabTicket.id, firstTabId);
-        await regenerate.click();
-        await frame.locator('#qrp-image').waitFor();
-        assert.equal(request.refresh, true);
-        assert.notEqual(tabTicket.id, firstTabId);
-        const refreshedId = tabTicket.id;
-        await page.reload();
-        await frame.locator('#qrp-image').waitFor();
-        assert.equal(request.refresh, false);
-        assert.equal(tabTicket.id, refreshedId);
+        assert.equal(requestCount, made);
+        ticket = null;
         request = null;
 
         await page.goto(origin + modulePage + '?employee=12');
@@ -235,6 +233,10 @@ async function test() {
         assert.match(await page.locator('#qrp-http-note').textContent(), /yalnızca güvenilir bir VPN/);
         assert.equal(await page.getByText('Open this page over HTTPS to manage provisioning.').count(), 0);
         assert.equal(await page.locator('[name="profile"]').inputValue(), 'linphone');
+        assert.deepEqual(await apps(page), tabApps);
+        assert.deepEqual(await fields(page), tabFields);
+        await checkEmail(page);
+        request = null;
         await page.locator('[name="profile"]').selectOption('custom');
         assert.equal(await page.locator('[name="caller_id_method"]').inputValue(), 'p_preferred_identity');
         const endpointCells = async () => (await page.locator('#qrp-accounts tr').first().locator('td').allTextContents()).slice(3, 5);
@@ -311,7 +313,7 @@ async function test() {
         await page.setViewportSize({ width: 390, height: 800 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
         assert.deepEqual(errors, []);
-        console.log('PASS ' + (http ? 'HTTP with manual copying' : 'HTTPS') + ': employee tab, automatic QR, refresh, PNG and mobile layout');
+        console.log('PASS ' + (http ? 'HTTP with manual copying' : 'HTTPS') + ': identical employee tab and module page, email, PNG and mobile layout');
     } finally {
         await browser.close();
     }

@@ -38,9 +38,9 @@ final class Provisioning
 
         $now = time();
         $id = bin2hex(random_bytes(16));
-        $token = $mode === 'token' ? bin2hex(random_bytes(32)) : null;
+        // Made from the request's ID, so that an administrator can email the code later without it being stored
+        $token = $mode === 'token' ? self::enrollmentToken($id) : null;
         if ($employeeTab) {
-            $token = self::employeeTabToken($id);
             $options['employee_tab'] = true;
         }
         $binding = $account['binding'];
@@ -70,7 +70,7 @@ final class Provisioning
             if ($previous !== null && !$refresh && $previous['owner'] === $ticket['owner']
                 && $previous['profile'] === $ticket['profile'] && $previous['mode'] === 'token'
                 && hash_equals($previous['binding'], $ticket['binding'])) {
-                $previousToken = self::employeeTabToken($previous['id']);
+                $previousToken = self::enrollmentToken($previous['id']);
                 $savedOptions = json_decode($previous['options'], true, flags: JSON_THROW_ON_ERROR);
                 if ($savedOptions === $options && hash_equals($previous['digest'], hash('sha256', $previousToken))) {
                     return self::metadata($previous, $now)
@@ -96,7 +96,7 @@ final class Provisioning
         return self::metadata($ticket + ['redeemed' => null, 'revoked' => null], $ticket['created']) + $result;
     }
 
-    private static function employeeTabToken(string $id): string
+    private static function enrollmentToken(string $id): string
     {
         return hash_hmac('sha256', 'ModuleQRProvisioning:employee-tab:' . $id, self::key());
     }
@@ -141,8 +141,7 @@ final class Provisioning
     public function email(string $id, string $owner, mixed $recipient, string $origin, string $host): void
     {
         $ticket = $this->store->owned($id, $owner);
-        $options = json_decode($ticket['options'], true, flags: JSON_THROW_ON_ERROR);
-        if ($ticket['mode'] !== 'token' || ($options['employee_tab'] ?? false) !== true
+        if ($ticket['mode'] !== 'token'
             || TicketStore::state($ticket, time()) !== 'active') {
             throw new ProvisioningError('request', 404);
         }
@@ -151,7 +150,7 @@ final class Provisioning
         if ($contact['email'] === '' || $recipient !== $contact['email']) {
             throw new ProvisioningError('mail_recipient', 409);
         }
-        $png = $this->png($id, $owner, ['token' => self::employeeTabToken($id)], $origin, $host);
+        $png = $this->png($id, $owner, ['token' => self::enrollmentToken($id)], $origin, $host);
         EnrollmentMail::send($contact, $account['extension'], (int) $ticket['expires'], $png);
         self::audit('email', $id, $ticket['employee'], $ticket['profile']);
     }

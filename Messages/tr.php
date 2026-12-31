@@ -39,6 +39,7 @@ return [
     'qr_email_send' => 'E-posta gönder',
     'qr_email_recipient' => 'Alıcı: %s',
     'qr_email_missing' => 'Çalışan kartında geçerli bir e-posta adresi kayıtlı değil.',
+    'qr_email_one_time' => 'Bu kod tek kullanımlık olmadığı için e-postayla gönderilemez. Linphone gibi tek kullanımlık kod sunan bir uygulama seçin.',
     'qr_email_confirm' => 'Bu tek kullanımlık QR kodu %s adresine gönderilsin mi?',
     'qr_email_sent' => 'E-posta çalışana gönderildi.',
     'qr_error_mail_recipient' => 'Kayıtlı e-posta adresi değişti. Çalışan kartını yenileyip tekrar deneyin.',

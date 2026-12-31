@@ -52,14 +52,13 @@ $qrEmployee ??= '';
         <div class="qrp-workspace">
             <form id="qrp-form" class="qrp-panel">
                 <h3>{{ qrLabels.text('qr_settings') }}</h3>
-                <p id="qrp-selected" class="qrp-selected"{% if qrEmployee %} hidden{% endif %}></p>
+                <p id="qrp-selected" class="qrp-selected"></p>
                 <fieldset id="qrp-fields" disabled>
                     <div class="qrp-grid">
                         <label class="qrp-field"><span>{{ qrLabels.text('qr_profile') }}</span><span class="qrp-select"><select name="profile"></select></span></label>
-                        <label class="qrp-field"{% if qrEmployee %} hidden{% endif %}><span>{{ qrLabels.text('qr_mode') }}</span><span class="qrp-select"><select name="mode"></select></span></label>
+                        <label class="qrp-field"><span>{{ qrLabels.text('qr_mode') }}</span><span class="qrp-select"><select name="mode"></select></span></label>
                         <label class="qrp-field" data-field="caller_id_method" hidden><span>{{ qrLabels.text('qr_caller_id') }}</span><span class="qrp-select"><select name="caller_id_method"><option value="from_username">From Username</option><option value="p_preferred_identity">P-Preferred-Identity</option><option value="p_asserted_identity">P-Asserted-Identity</option><option value="remote_party_id">Remote-Party-ID</option></select></span></label>
                     </div>
-                    {% if not qrEmployee %}
                     <p id="qrp-profile-note" class="qrp-note"></p>
                     <div class="qrp-permissions">
                         <button class="qrp-switch" type="button" name="copy" role="switch" aria-checked="false">
@@ -69,7 +68,6 @@ $qrEmployee ??= '';
                             <span aria-hidden="true"></span>{{ qrLabels.text('qr_consent_label') }}
                         </button>
                     </div>
-                    {% endif %}
                     <button class="ui primary button qrp-button qrp-spaced-button" type="submit" id="qrp-generate">{{ qrLabels.text('qr_generate') }}</button>
                 </fieldset>
             </form>
@@ -82,22 +80,17 @@ $qrEmployee ??= '';
                 <dl id="qrp-manual" hidden></dl>
                 <div class="qrp-actions">
                     <a class="ui basic button qrp-button" id="qrp-download" download="provisioning.png" hidden>{{ qrLabels.text('qr_download') }}</a>
-                    {% if qrEmployee %}
                     <button class="ui basic button qrp-button" id="qrp-email" type="button" hidden>{{ qrLabels.text('qr_email_send') }}</button>
-                    {% endif %}
                     <button class="ui basic button qrp-button" id="qrp-copy" type="button" hidden>{{ qrLabels.text('qr_copy') }}</button>
                     <button class="ui basic button qrp-button" id="qrp-clear" type="button" hidden>{{ qrLabels.text('qr_clear') }}</button>
                 </div>
-                {% if qrEmployee %}
                 <p id="qrp-email-status" class="qrp-note qrp-email-status" role="status" hidden></p>
-                {% endif %}
                 <label class="qrp-field qrp-copy-field" id="qrp-copy-field" hidden>
                     <span>{{ qrLabels.text('qr_copy_manually') }}</span>
                     <textarea id="qrp-copy-text" rows="3" readonly></textarea>
                 </label>
             </section>
         </div>
-        {% if not qrEmployee %}
         <section class="qrp-panel" aria-labelledby="qrp-active-title">
             <div class="qrp-header">
                 <h3 id="qrp-active-title">{{ qrLabels.text('qr_active') }}</h3>
@@ -105,7 +98,6 @@ $qrEmployee ??= '';
             </div>
             <div id="qrp-tickets" class="qrp-tickets"></div>
         </section>
-        {% endif %}
     </div>
 </section>
 <script defer src="/admin-cabinet/assets/js/cache/ModuleQRProvisioning/provisioning.js"></script>

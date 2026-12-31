@@ -339,6 +339,15 @@ check($filename === 'provisioning.png' && $attachment === base64_decode($mailTic
 $mail::$succeeds = false;
 rejects(static fn () => $provisioner->email($mailTicket['id'], 'admin', $recipient, $httpOrigin, $vpnHost), 'mail_send', 502);
 check($provisioner->status($mailTicket['id'], 'admin')['state'] === 'active', 'Email does not change QR validity');
+$mail::$succeeds = true;
+$pageTicket = $provisioner->create(['employee' => '12', 'profile' => 'linphone'], 'admin', $httpOrigin, $vpnHost);
+check(!isset($pageTicket['copy_data']), 'The link itself is only returned on request');
+$provisioner->email($pageTicket['id'], 'admin', $recipient, $httpOrigin, $vpnHost);
+check($mail::$delivery[4] === base64_decode($pageTicket['qr_png'], true), 'A code made on the module page can be emailed');
+$mail::$delivery = [];
+$direct = $provisioner->create(['employee' => '12', 'profile' => 'vital', 'allow_sensitive' => true], 'admin', $httpOrigin, $vpnHost);
+rejects(static fn () => $provisioner->email($direct['id'], 'admin', $recipient, $httpOrigin, $vpnHost), 'request', 404);
+check($mail::$delivery === [], 'A code that holds the password is never emailed');
 echo "PASS Email recipient binding, in-memory PNG attachment and SMTP failure handling\n";
 
 if (isset($argv[2])) {
